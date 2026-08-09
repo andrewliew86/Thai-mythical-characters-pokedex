@@ -6,8 +6,18 @@ const WORLD_RADIUS_Z = 22;
 const TILE_SIZE = 2;
 const MOVE_SPEED = 6.2;
 const MEET_DISTANCE = 4.2;
+const CHARACTER_STYLE_KEY = "thai-mythidex-character-style";
+const CAST_PREVIEW = new URLSearchParams(window.location.search).has("cast-preview");
 
-const creatureSpots = {
+function savedCharacterStyle() {
+  try {
+    return window.localStorage.getItem(CHARACTER_STYLE_KEY) === "boxy" ? "boxy" : "rounded";
+  } catch {
+    return "rounded";
+  }
+}
+
+const worldCreatureSpots = {
   macchanu: [-8, -1],
   chalawan: [-14, 3],
   "phra-aphai-mani": [12, 4],
@@ -18,6 +28,20 @@ const creatureSpots = {
   suthon: [10, 17],
   "luang-pu-thuad": [15, 13],
 };
+
+const previewCreatureSpots = {
+  chalawan: [1, 3],
+  macchanu: [-6, -1],
+  "phra-aphai-mani": [-3.5, -1],
+  "nang-phisua-samut": [-1, -1],
+  "phra-lo": [1.5, -1],
+  "phra-phuean-phaeng": [4.2, -1],
+  manora: [-8.5, -1],
+  suthon: [-5.3, 3],
+  "luang-pu-thuad": [-2.2, 3],
+};
+
+const creatureSpots = CAST_PREVIEW ? previewCreatureSpots : worldCreatureSpots;
 
 const regionCenters = [
   { name: "Central Thailand", x: -10, z: 1, radius: 9 },
@@ -39,6 +63,9 @@ const ui = {
   nearbyName: document.querySelector("#nearby-name"),
   reset: document.querySelector("#reset-button"),
   music: document.querySelector("#music-button"),
+  characterStyle: document.querySelector("#character-style-button"),
+  characterStyleIcon: document.querySelector("#character-style-icon"),
+  characterStyleName: document.querySelector("#character-style-name"),
   help: document.querySelector("#help-button"),
   helpDialog: document.querySelector("#help-dialog"),
   closeHelp: document.querySelector("#close-help"),
@@ -57,6 +84,7 @@ const state = {
   keys: new Set(),
   touch: new Set(),
   started: false,
+  characterStyle: savedCharacterStyle(),
 };
 
 const soundtrack = {
@@ -223,7 +251,8 @@ function buildWorld() {
   buildRiver();
   addEnvironmentDetails();
   player = createPlayer();
-  player.position.set(-5, groundHeight(-5, 1) + 0.65, 1);
+  const playerStart = CAST_PREVIEW ? [-3.5, 7] : [-5, 1];
+  player.position.set(playerStart[0], groundHeight(playerStart[0], playerStart[1]) + 0.65, playerStart[1]);
   scene.add(player);
   clock = new THREE.Clock();
 }
@@ -509,6 +538,148 @@ function createPlayer() {
   return group;
 }
 
+function addStyledShape(parent, geometry, color, position, scale = [1, 1, 1], rotation = [0, 0, 0], finish = {}) {
+  const meshMaterial = new THREE.MeshStandardMaterial({
+    color,
+    roughness: finish.roughness ?? 0.72,
+    metalness: finish.metalness ?? 0,
+    emissive: finish.emissive ?? 0x000000,
+    emissiveIntensity: finish.emissiveIntensity ?? 0,
+  });
+  const mesh = addMesh(geometry, meshMaterial, position[0], position[1], position[2], parent);
+  mesh.scale.set(scale[0], scale[1], scale[2]);
+  mesh.rotation.set(rotation[0], rotation[1], rotation[2]);
+  return mesh;
+}
+
+function addOrb(parent, color, position, scale, detail = 1, finish = {}) {
+  return addStyledShape(parent, new THREE.IcosahedronGeometry(0.5, detail), color, position, scale, [0, 0, 0], finish);
+}
+
+function addCapsule(parent, color, position, radius, length, rotation = [0, 0, 0], finish = {}) {
+  return addStyledShape(
+    parent,
+    new THREE.CapsuleGeometry(radius, length, 4, 8),
+    color,
+    position,
+    [1, 1, 1],
+    rotation,
+    finish,
+  );
+}
+
+function addThaiFace(parent, y, skin, expression = "smile", scale = 1) {
+  const ink = 0x2d2530;
+  [-1, 1].forEach((side) => {
+    addOrb(parent, 0xffffff, [side * 0.19 * scale, y + 0.03 * scale, 0.43 * scale], [0.13 * scale, 0.1 * scale, 0.055 * scale], 2);
+    addOrb(parent, ink, [side * 0.19 * scale, y + 0.02 * scale, 0.48 * scale], [0.066 * scale, 0.072 * scale, 0.035 * scale], 2, { roughness: 0.34 });
+    addOrb(parent, 0xffffff, [side * 0.17 * scale, y + 0.052 * scale, 0.505 * scale], [0.018 * scale, 0.022 * scale, 0.014 * scale], 1, { emissive: 0xffffff, emissiveIntensity: 0.15 });
+    const eyebrow = addStyledShape(
+      parent,
+      new THREE.BoxGeometry(0.18 * scale, 0.035 * scale, 0.035 * scale),
+      ink,
+      [side * 0.19 * scale, y + 0.18 * scale, 0.445 * scale],
+      [1, 1, 1],
+      [0, 0, expression === "fierce" ? side * 0.2 : side * -0.08],
+    );
+    eyebrow.castShadow = false;
+  });
+  addOrb(parent, skin, [0, y - 0.07 * scale, 0.48 * scale], [0.075 * scale, 0.08 * scale, 0.055 * scale], 2);
+  addOrb(
+    parent,
+    expression === "fierce" ? 0xf7efe1 : 0xb94e5e,
+    [0, y - 0.22 * scale, 0.47 * scale],
+    [0.14 * scale, expression === "fierce" ? 0.035 * scale : 0.055 * scale, 0.035 * scale],
+    2,
+  );
+  [-1, 1].forEach((side) => addOrb(parent, 0xef8b78, [side * 0.34 * scale, y - 0.12 * scale, 0.415 * scale], [0.09 * scale, 0.045 * scale, 0.025 * scale], 1));
+}
+
+function addThaiCrown(parent, y, color = 0xf2c84b, scale = 1) {
+  addStyledShape(parent, new THREE.TorusGeometry(0.34 * scale, 0.07 * scale, 6, 18), color, [0, y, 0], [1, 1, 1], [Math.PI / 2, 0, 0], { metalness: 0.28, roughness: 0.35 });
+  addStyledShape(parent, new THREE.CylinderGeometry(0.27 * scale, 0.35 * scale, 0.22 * scale, 10), color, [0, y + 0.1 * scale, 0], [1, 1, 1], [0, 0, 0], { metalness: 0.25, roughness: 0.38 });
+  [-2, -1, 0, 1, 2].forEach((index) => {
+    const height = (index === 0 ? 0.62 : Math.abs(index) === 1 ? 0.45 : 0.33) * scale;
+    addStyledShape(
+      parent,
+      new THREE.ConeGeometry(0.085 * scale, height, 7),
+      index === 0 ? 0xffd95c : color,
+      [index * 0.13 * scale, y + 0.18 * scale + height / 2, 0],
+      [1, 1, 1],
+      [0, 0, index * -0.075],
+      { metalness: 0.25, roughness: 0.36 },
+    );
+  });
+  addOrb(parent, 0xd94b45, [0, y + 0.12 * scale, 0.34 * scale], [0.07 * scale, 0.08 * scale, 0.035 * scale], 1, { roughness: 0.3 });
+}
+
+function createStyledHumanoid(options = {}) {
+  const group = new THREE.Group();
+  const skin = options.skin || 0xd99868;
+  const outfit = options.outfit || 0x2e9b87;
+  const trim = options.trim || 0xf2c84b;
+  const hair = options.hair || 0x35231e;
+  const legColor = options.legColor || 0x70452f;
+  const shoeColor = options.shoeColor || 0x3a2930;
+
+  addStyledShape(group, new THREE.CylinderGeometry(0.32, 0.4, 0.62, 10), outfit, [0, 0.67, 0], [1, 1, 1]);
+  if (options.robe !== false) {
+    addStyledShape(group, new THREE.CylinderGeometry(0.34, 0.5, 0.68, 10), outfit, [0, 0.24, 0], [1, 1, 1]);
+    addStyledShape(group, new THREE.CylinderGeometry(0.35, 0.46, 0.08, 10), trim, [0, -0.07, 0], [1, 1, 1], [0, 0, 0], { metalness: 0.15, roughness: 0.52 });
+    addStyledShape(group, new THREE.BoxGeometry(0.18, 0.55, 0.05), trim, [0.03, 0.24, 0.37], [1, 1, 1], [0, 0, -0.08]);
+  }
+  addStyledShape(group, new THREE.TorusGeometry(0.34, 0.055, 6, 18), trim, [0, 0.84, 0], [1, 1, 1], [Math.PI / 2, 0, 0], { metalness: 0.2, roughness: 0.4 });
+  addOrb(group, trim, [0, 0.83, 0.37], [0.11, 0.12, 0.055], 1, { metalness: 0.2, roughness: 0.4 });
+
+  [-1, 1].forEach((side) => {
+    addCapsule(group, outfit, [side * 0.49, 0.65, 0], 0.13, 0.38, [0, 0, side * -0.16]);
+    addOrb(group, skin, [side * 0.535, 0.36, 0.015], [0.22, 0.22, 0.2], 2);
+    addCapsule(group, legColor, [side * 0.2, -0.2, 0], 0.14, 0.3);
+    addOrb(group, shoeColor, [side * 0.2, -0.5, 0.1], [0.31, 0.16, 0.44], 1);
+  });
+
+  addOrb(group, skin, [0, 1.49, 0], [1.12, 1.08, 1], 2);
+  addThaiFace(group, 1.5, skin, options.expression);
+
+  if (!options.bald) {
+    addOrb(group, hair, [0, 1.7, -0.06], [1.14, 0.72, 0.93], 2);
+    [-0.32, -0.12, 0.1, 0.31].forEach((x, index) => {
+      addOrb(group, hair, [x, 1.76 - Math.abs(index - 1.5) * 0.025, 0.25], [0.32, 0.23, 0.22], 1);
+    });
+    if (options.longHair) addOrb(group, hair, [0, 1.34, -0.37], [0.88, 0.95, 0.35], 2);
+  }
+
+  if (options.sash) {
+    addStyledShape(group, new THREE.BoxGeometry(0.15, 1.02, 0.08), trim, [-0.02, 0.56, 0.37], [1, 1, 1], [0, 0, -0.55], { metalness: 0.16, roughness: 0.46 });
+  }
+  if (options.crown) addThaiCrown(group, 1.91, options.crownColor || trim);
+  return group;
+}
+
+function addTrident(parent, x = 0.7) {
+  addStyledShape(parent, new THREE.CylinderGeometry(0.035, 0.05, 2.18, 8), 0xb4772d, [x, 0.68, 0], [1, 1, 1]);
+  [-0.18, 0, 0.18].forEach((offset) => {
+    addStyledShape(parent, new THREE.ConeGeometry(0.075, offset === 0 ? 0.46 : 0.34, 7), 0xf2c84b, [x + offset, 1.88 - Math.abs(offset), 0], [1, 1, 1], [0, 0, offset * -1.8], { metalness: 0.25, roughness: 0.38 });
+  });
+  addStyledShape(parent, new THREE.CylinderGeometry(0.035, 0.035, 0.42, 7), 0xf2c84b, [x, 1.65, 0], [1, 1, 1], [0, 0, Math.PI / 2], { metalness: 0.25, roughness: 0.38 });
+}
+
+function addManoraWings(parent) {
+  [-1, 1].forEach((side) => {
+    for (let index = 0; index < 5; index += 1) {
+      const feather = addOrb(
+        parent,
+        index % 2 ? 0x2e9b87 : 0xf2c84b,
+        [side * (0.58 + index * 0.16), 0.78 - index * 0.06, -0.22],
+        [0.22, 0.72 - index * 0.055, 0.12],
+        1,
+        { metalness: index % 2 ? 0 : 0.14, roughness: 0.55 },
+      );
+      feather.rotation.z = side * (0.52 + index * 0.1);
+    }
+  });
+}
+
 function addBlock(parent, size, color, position, rotation = [0, 0, 0]) {
   const block = addMesh(
     new THREE.BoxGeometry(size[0], size[1], size[2]),
@@ -535,12 +706,7 @@ function addBlockCrown(parent, y, color = 0xf2c84b, scale = 1) {
   addBlock(parent, [0.68 * scale, 0.13 * scale, 0.68 * scale], color, [0, y, 0]);
   [-0.23, 0, 0.23].forEach((x, index) => {
     const height = (index === 1 ? 0.42 : 0.3) * scale;
-    addBlock(
-      parent,
-      [0.13 * scale, height, 0.13 * scale],
-      index === 1 ? 0xe84f43 : color,
-      [x * scale, y + height / 2 + 0.05 * scale, 0],
-    );
+    addBlock(parent, [0.13 * scale, height, 0.13 * scale], index === 1 ? 0xe84f43 : color, [x * scale, y + height / 2 + 0.05 * scale, 0]);
   });
 }
 
@@ -550,15 +716,13 @@ function createBlockHumanoid(options = {}) {
   const outfit = options.outfit || 0x2e9b87;
   const trim = options.trim || 0xf2c84b;
   const hair = options.hair || 0x35231e;
-  const robe = options.robe !== false;
 
   addBlock(group, [0.62, 0.72, 0.4], outfit, [0, 0.64, 0]);
   addBlock(group, [0.68, 0.12, 0.44], trim, [0, 0.9, 0.01]);
-  if (robe) {
+  if (options.robe !== false) {
     addBlock(group, [0.78, 0.58, 0.45], outfit, [0, 0.22, 0]);
     addBlock(group, [0.82, 0.1, 0.48], trim, [0, -0.02, 0.01]);
   }
-
   addBlock(group, [0.72, 0.72, 0.72], skin, [0, 1.38, 0]);
   addBlockFace(group, 1.45, 0.17, 1, options.expression);
 
@@ -574,10 +738,7 @@ function createBlockHumanoid(options = {}) {
     addBlock(group, [0.24, 0.52, 0.3], options.legColor || 0x70452f, [side * 0.19, -0.2, 0]);
     addBlock(group, [0.28, 0.14, 0.42], options.shoeColor || 0x3a2930, [side * 0.19, -0.49, 0.06]);
   });
-
-  if (options.sash) {
-    addBlock(group, [0.13, 0.92, 0.46], trim, [-0.03, 0.58, 0.03], [0, 0, -0.55]);
-  }
+  if (options.sash) addBlock(group, [0.13, 0.92, 0.46], trim, [-0.03, 0.58, 0.03], [0, 0, -0.55]);
   if (options.crown) addBlockCrown(group, 1.78, options.crownColor || trim);
   return group;
 }
@@ -593,40 +754,23 @@ function addBlockTrident(parent, x = 0.66) {
 function addBlockWings(parent) {
   [-1, 1].forEach((side) => {
     for (let index = 0; index < 4; index += 1) {
-      addBlock(
-        parent,
-        [0.24, 0.86 - index * 0.09, 0.18],
-        index % 2 ? 0x2e9b87 : 0xf2c84b,
-        [side * (0.52 + index * 0.17), 0.73 - index * 0.1, -0.23],
-        [0.12, 0, side * (0.52 + index * 0.1)],
-      );
+      addBlock(parent, [0.24, 0.86 - index * 0.09, 0.18], index % 2 ? 0x2e9b87 : 0xf2c84b, [side * (0.52 + index * 0.17), 0.73 - index * 0.1, -0.23], [0.12, 0, side * (0.52 + index * 0.1)]);
     }
   });
 }
 
-function createMacchanuModel() {
-  const group = createBlockHumanoid({
-    skin: 0xe6b28a,
-    outfit: 0x2e9b87,
-    trim: 0xf2c84b,
-    crown: true,
-    hair: 0xfff8e8,
-    sash: true,
-  });
-  [-1, 1].forEach((side) => {
-    addBlock(group, [0.2, 0.24, 0.18], 0xe6b28a, [side * 0.43, 1.43, 0]);
-  });
+function createBoxyMacchanuModel() {
+  const group = createBlockHumanoid({ skin: 0xe6b28a, outfit: 0x2e9b87, trim: 0xf2c84b, crown: true, hair: 0xfff8e8, sash: true });
+  [-1, 1].forEach((side) => addBlock(group, [0.2, 0.24, 0.18], 0xe6b28a, [side * 0.43, 1.43, 0]));
   addBlock(group, [0.34, 0.18, 0.16], 0xf5d2ae, [0, 1.25, 0.39]);
   addBlock(group, [0.38, 0.62, 0.38], 0x39a9a6, [0, -0.15, -0.02]);
   addBlock(group, [0.22, 0.58, 0.26], 0x39a9a6, [0, -0.62, -0.02]);
-  [-1, 1].forEach((side) => {
-    addBlock(group, [0.34, 0.22, 0.12], 0xef8b78, [side * 0.18, -0.92, -0.02], [0, 0, side * 0.45]);
-  });
+  [-1, 1].forEach((side) => addBlock(group, [0.34, 0.22, 0.12], 0xef8b78, [side * 0.18, -0.92, -0.02], [0, 0, side * 0.45]));
   addBlockTrident(group);
   return group;
 }
 
-function createChalawanModel() {
+function createBoxyChalawanModel() {
   const group = new THREE.Group();
   const green = 0x397e57;
   addBlock(group, [1.05, 0.62, 1.55], green, [0, 0.48, 0]);
@@ -645,25 +789,15 @@ function createChalawanModel() {
   return group;
 }
 
-function createPhraAphaiModel() {
+function createBoxyPhraAphaiModel() {
   const group = createBlockHumanoid({ outfit: 0x4a84b5, trim: 0xf2c84b, crown: true, sash: true });
   addBlock(group, [1.2, 0.09, 0.09], 0xc89224, [0, 1.02, 0.47], [0, 0, 0.06]);
-  [-0.34, -0.12, 0.12, 0.34].forEach((x) => {
-    addBlock(group, [0.035, 0.035, 0.02], 0x30242b, [x, 1.02 + x * 0.06, 0.53]);
-  });
+  [-0.34, -0.12, 0.12, 0.34].forEach((x) => addBlock(group, [0.035, 0.035, 0.02], 0x30242b, [x, 1.02 + x * 0.06, 0.53]));
   return group;
 }
 
-function createSeaOgreModel() {
-  const group = createBlockHumanoid({
-    skin: 0x67aa70,
-    outfit: 0x8063a7,
-    trim: 0xf2c84b,
-    crown: true,
-    longHair: true,
-    hair: 0x212039,
-    expression: "fierce",
-  });
+function createBoxySeaOgreModel() {
+  const group = createBlockHumanoid({ skin: 0x67aa70, outfit: 0x8063a7, trim: 0xf2c84b, crown: true, longHair: true, hair: 0x212039, expression: "fierce" });
   [-1, 1].forEach((side) => {
     addBlock(group, [0.11, 0.24, 0.1], 0xfff8e8, [side * 0.14, 1.2, 0.39], [0, 0, side * 0.2]);
     addBlock(group, [0.28, 0.34, 0.12], 0xef8b78, [side * 0.56, 0.7, 0.08], [0, 0, side * 0.4]);
@@ -671,22 +805,16 @@ function createSeaOgreModel() {
   return group;
 }
 
-function createPhraLoModel() {
+function createBoxyPhraLoModel() {
   const group = createBlockHumanoid({ outfit: 0xc94d43, trim: 0xf2c84b, crown: true, sash: true });
   for (let index = -2; index <= 2; index += 1) {
-    addBlock(
-      group,
-      [0.19, 0.76 - Math.abs(index) * 0.05, 0.12],
-      index % 2 ? 0x4a84b5 : 0x2e9b87,
-      [index * 0.18, 1.02 + Math.abs(index) * 0.03, -0.38],
-      [0, 0, index * -0.16],
-    );
+    addBlock(group, [0.19, 0.76 - Math.abs(index) * 0.05, 0.12], index % 2 ? 0x4a84b5 : 0x2e9b87, [index * 0.18, 1.02 + Math.abs(index) * 0.03, -0.38], [0, 0, index * -0.16]);
     addBlock(group, [0.08, 0.08, 0.04], 0xf2c84b, [index * 0.18, 1.22, -0.45]);
   }
   return group;
 }
 
-function createTwinsModel() {
+function createBoxyTwinsModel() {
   const group = new THREE.Group();
   const first = createBlockHumanoid({ outfit: 0xe78391, trim: 0xf2c84b, crown: true, longHair: true, sash: true });
   const second = createBlockHumanoid({ outfit: 0x8063a7, trim: 0xf2c84b, crown: true, longHair: true, sash: true });
@@ -699,29 +827,16 @@ function createTwinsModel() {
   return group;
 }
 
-function createManoraModel() {
-  const group = createBlockHumanoid({
-    outfit: 0xf2c84b,
-    trim: 0x2e9b87,
-    crown: true,
-    longHair: true,
-    sash: true,
-    legColor: 0xc89224,
-  });
+function createBoxyManoraModel() {
+  const group = createBlockHumanoid({ outfit: 0xf2c84b, trim: 0x2e9b87, crown: true, longHair: true, sash: true, legColor: 0xc89224 });
   addBlockWings(group);
   for (let index = -2; index <= 2; index += 1) {
-    addBlock(
-      group,
-      [0.18, 0.7 - Math.abs(index) * 0.08, 0.14],
-      index % 2 ? 0xf2c84b : 0x2e9b87,
-      [index * 0.14, -0.25, -0.32],
-      [0.2, 0, index * -0.18],
-    );
+    addBlock(group, [0.18, 0.7 - Math.abs(index) * 0.08, 0.14], index % 2 ? 0xf2c84b : 0x2e9b87, [index * 0.14, -0.25, -0.32], [0.2, 0, index * -0.18]);
   }
   return group;
 }
 
-function createSuthonModel() {
+function createBoxySuthonModel() {
   const group = createBlockHumanoid({ outfit: 0x3f7a9e, trim: 0xf2c84b, crown: true, sash: true });
   addBlock(group, [0.08, 1.12, 0.08], 0x75452e, [0.65, 0.68, 0], [0, 0, -0.42]);
   addBlock(group, [0.08, 0.58, 0.08], 0x75452e, [0.48, 1.08, 0], [0, 0, 0.65]);
@@ -730,15 +845,8 @@ function createSuthonModel() {
   return group;
 }
 
-function createLuangPuThuadModel() {
-  const group = createBlockHumanoid({
-    outfit: 0xd9822b,
-    trim: 0xf2c84b,
-    bald: true,
-    robe: true,
-    legColor: 0x8c4d24,
-    shoeColor: 0x8c4d24,
-  });
+function createBoxyLuangPuThuadModel() {
+  const group = createBlockHumanoid({ outfit: 0xd9822b, trim: 0xf2c84b, bald: true, robe: true, legColor: 0x8c4d24, shoeColor: 0x8c4d24 });
   addBlock(group, [0.68, 0.12, 0.68], 0xd99868, [0, 1.68, 0]);
   for (let index = 0; index < 9; index += 1) {
     const angle = -0.25 + index * 0.42;
@@ -748,7 +856,221 @@ function createLuangPuThuadModel() {
   return group;
 }
 
-function createBlockCharacterModel(creature) {
+function createBoxyCharacterModel(creature) {
+  const factories = {
+    macchanu: createBoxyMacchanuModel,
+    chalawan: createBoxyChalawanModel,
+    "phra-aphai-mani": createBoxyPhraAphaiModel,
+    "nang-phisua-samut": createBoxySeaOgreModel,
+    "phra-lo": createBoxyPhraLoModel,
+    "phra-phuean-phaeng": createBoxyTwinsModel,
+    manora: createBoxyManoraModel,
+    suthon: createBoxySuthonModel,
+    "luang-pu-thuad": createBoxyLuangPuThuadModel,
+  };
+  const model = (factories[creature.id] || createBlockHumanoid)();
+  model.name = `${creature.name_en} boxy folklore character`;
+  model.userData.assetSource = "Minecraft-inspired block geometry";
+  return model;
+}
+
+function createMacchanuModel() {
+  const group = createStyledHumanoid({
+    skin: 0xe6b28a,
+    outfit: 0x2e9b87,
+    trim: 0xf2c84b,
+    crown: true,
+    hair: 0xfff8e8,
+    sash: true,
+  });
+  [-1, 1].forEach((side) => addOrb(group, 0xe6b28a, [side * 0.48, 1.55, 0], [0.32, 0.38, 0.18], 1));
+  addOrb(group, 0xf5d2ae, [0, 1.31, 0.44], [0.38, 0.2, 0.12], 2);
+  addStyledShape(group, new THREE.CylinderGeometry(0.18, 0.34, 0.65, 8), 0x39a9a6, [0, -0.35, -0.06], [1, 1, 1], [0, 0, Math.PI]);
+  [-1, 1].forEach((side) => {
+    const fin = addOrb(group, 0xef8b78, [side * 0.22, -0.7, -0.05], [0.42, 0.2, 0.1], 1);
+    fin.rotation.z = side * 0.5;
+  });
+  const tailCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0.25, -0.32),
+    new THREE.Vector3(-0.42, 0.4, -0.58),
+    new THREE.Vector3(-0.58, 0.76, -0.35),
+  ]);
+  addStyledShape(group, new THREE.TubeGeometry(tailCurve, 12, 0.06, 6, false), 0xe6b28a, [0, 0, 0]);
+  addTrident(group);
+  return group;
+}
+
+function createChalawanModel() {
+  const group = new THREE.Group();
+  const green = 0x397e57;
+  const lightGreen = 0x67aa70;
+  const scaleGreen = 0x275f43;
+  const belly = 0xd8c77c;
+  const ink = 0x30242b;
+
+  // A low, armored body with a distinct neck and head instead of one bill-like blob.
+  addOrb(group, green, [0, 0.5, -0.05], [1.12, 0.76, 1.52], 2);
+  addOrb(group, green, [0, 0.69, 1.03], [1.08, 0.78, 0.92], 2);
+
+  // Long two-part crocodile jaw, recessed mouth, nostrils, and an upturned snout tip.
+  addOrb(group, ink, [0, 0.52, 1.88], [1.16, 0.16, 0.92], 2);
+  addOrb(group, lightGreen, [0, 0.66, 1.9], [1.2, 0.32, 0.98], 2);
+  addOrb(group, belly, [0, 0.42, 1.88], [1.12, 0.18, 0.9], 2);
+  addOrb(group, lightGreen, [0, 0.64, 2.26], [0.98, 0.28, 0.36], 2);
+
+  [-1, 1].forEach((side) => {
+    addOrb(group, green, [side * 0.35, 0.96, 1.28], [0.38, 0.34, 0.34], 2);
+    addOrb(group, 0xffffff, [side * 0.35, 0.98, 1.48], [0.2, 0.19, 0.1], 2);
+    addOrb(group, ink, [side * 0.35, 0.97, 1.57], [0.09, 0.1, 0.045], 2, { roughness: 0.3 });
+    addOrb(group, 0xffffff, [side * 0.32, 1.01, 1.61], [0.025, 0.03, 0.018], 1, { emissive: 0xffffff, emissiveIntensity: 0.15 });
+    addOrb(group, ink, [side * 0.28, 0.77, 2.48], [0.085, 0.055, 0.035], 2);
+
+    [-0.42, 0.42].forEach((legZ) => {
+      addCapsule(group, green, [side * 0.62, 0.2, legZ], 0.18, 0.34, [Math.PI / 2, 0, side * -0.1]);
+      addOrb(group, lightGreen, [side * 0.72, 0.08, legZ + 0.22], [0.42, 0.16, 0.48], 1);
+      [-0.11, 0, 0.11].forEach((toe) => {
+        addStyledShape(group, new THREE.ConeGeometry(0.035, 0.13, 5), 0xffefcf, [side * 0.72 + toe, 0.08, legZ + 0.47], [1, 1, 1], [Math.PI / 2, 0, 0]);
+      });
+    });
+  });
+
+  [-0.42, -0.14, 0.14, 0.42].forEach((x, index) => {
+    addStyledShape(group, new THREE.ConeGeometry(0.045, index % 2 ? 0.2 : 0.16, 5), 0xfff3dc, [x, 0.5, 2.25], [1, 1, 1], [Math.PI, 0, 0]);
+  });
+
+  // Overlapping curved tube sections create a thick-to-thin, upward-curling tail.
+  const tailBase = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, 0.52, -0.72),
+    new THREE.Vector3(-0.08, 0.48, -1.18),
+    new THREE.Vector3(-0.3, 0.46, -1.58),
+  ]);
+  const tailMiddle = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.3, 0.46, -1.5),
+    new THREE.Vector3(-0.62, 0.48, -1.92),
+    new THREE.Vector3(-0.9, 0.61, -2.25),
+  ]);
+  const tailTip = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.88, 0.6, -2.2),
+    new THREE.Vector3(-1.02, 0.82, -2.48),
+    new THREE.Vector3(-0.92, 1.04, -2.56),
+  ]);
+  addStyledShape(group, new THREE.TubeGeometry(tailBase, 16, 0.36, 8, false), green, [0, 0, 0]);
+  addStyledShape(group, new THREE.TubeGeometry(tailMiddle, 14, 0.26, 8, false), green, [0, 0, 0]);
+  addStyledShape(group, new THREE.TubeGeometry(tailTip, 12, 0.14, 7, false), lightGreen, [0, 0, 0]);
+
+  [-0.58, -0.18, 0.22, 0.58].forEach((z, index) => {
+    addStyledShape(group, new THREE.ConeGeometry(0.12 - index * 0.01, 0.32 - index * 0.025, 6), scaleGreen, [0, 1.08, z], [1, 1, 1]);
+  });
+  [-1.1, -1.48, -1.84].forEach((z, index) => {
+    addStyledShape(group, new THREE.ConeGeometry(0.1 - index * 0.018, 0.26 - index * 0.035, 6), scaleGreen, [-0.08 - index * 0.22, 0.8 - index * 0.04, z], [1, 1, 1]);
+  });
+
+  [0.04, 0.35, 0.66].forEach((z) => addOrb(group, belly, [0, 0.2, z], [0.72, 0.08, 0.26], 1));
+  addThaiCrown(group, 1.13, 0xf2c84b, 0.82);
+  return group;
+}
+
+function createPhraAphaiModel() {
+  const group = createStyledHumanoid({ outfit: 0x4a84b5, trim: 0xf2c84b, crown: true, sash: true });
+  addStyledShape(group, new THREE.CylinderGeometry(0.055, 0.055, 1.22, 10), 0xd89a35, [0, 0.98, 0.49], [1, 1, 1], [0, 0, Math.PI / 2], { metalness: 0.18, roughness: 0.38 });
+  [-0.34, -0.12, 0.12, 0.34].forEach((x) => {
+    addOrb(group, 0x30242b, [x, 0.98, 0.545], [0.025, 0.025, 0.016], 1);
+  });
+  return group;
+}
+
+function createSeaOgreModel() {
+  const group = createStyledHumanoid({
+    skin: 0x67aa70,
+    outfit: 0x8063a7,
+    trim: 0xf2c84b,
+    crown: true,
+    longHair: true,
+    hair: 0x212039,
+    expression: "fierce",
+  });
+  [-1, 1].forEach((side) => {
+    addStyledShape(group, new THREE.ConeGeometry(0.055, 0.25, 7), 0xfff8e8, [side * 0.13, 1.23, 0.48], [1, 1, 1], [Math.PI, 0, side * 0.18]);
+    const claw = addOrb(group, 0xef8b78, [side * 0.58, 0.66, 0.08], [0.3, 0.38, 0.14], 1);
+    claw.rotation.z = side * 0.38;
+  });
+  addOrb(group, 0x8e70b8, [0, 2.18, -0.02], [0.56, 0.28, 0.42], 1);
+  return group;
+}
+
+function createPhraLoModel() {
+  const group = createStyledHumanoid({ outfit: 0xc94d43, trim: 0xf2c84b, crown: true, sash: true });
+  for (let index = -2; index <= 2; index += 1) {
+    const feather = addOrb(group, index % 2 ? 0x4a84b5 : 0x2e9b87, [index * 0.19, 1.07 + Math.abs(index) * 0.04, -0.41], [0.22, 0.78 - Math.abs(index) * 0.06, 0.11], 1);
+    feather.rotation.z = index * -0.15;
+    addOrb(group, 0xf2c84b, [index * 0.19, 1.19, -0.49], [0.07, 0.09, 0.04], 1, { metalness: 0.2 });
+  }
+  return group;
+}
+
+function createTwinsModel() {
+  const group = new THREE.Group();
+  const first = createStyledHumanoid({ outfit: 0xe78391, trim: 0xf2c84b, crown: true, longHair: true, sash: true });
+  const second = createStyledHumanoid({ outfit: 0x8063a7, trim: 0xf2c84b, crown: true, longHair: true, sash: true });
+  first.position.x = -0.58;
+  second.position.x = 0.58;
+  first.scale.setScalar(0.76);
+  second.scale.setScalar(0.76);
+  group.add(first, second);
+  addOrb(group, 0xef8b78, [0, 0.78, 0.43], [0.18, 0.18, 0.08], 1);
+  for (let index = 0; index < 5; index += 1) {
+    const angle = (index / 5) * Math.PI * 2;
+    addOrb(group, 0xffd2da, [Math.cos(angle) * 0.16, 0.78 + Math.sin(angle) * 0.16, 0.45], [0.1, 0.1, 0.045], 1);
+  }
+  return group;
+}
+
+function createManoraModel() {
+  const group = createStyledHumanoid({
+    outfit: 0xf2c84b,
+    trim: 0x2e9b87,
+    crown: true,
+    longHair: true,
+    sash: true,
+    legColor: 0xc89224,
+  });
+  addManoraWings(group);
+  for (let index = -2; index <= 2; index += 1) {
+    const tailFeather = addOrb(group, index % 2 ? 0xf2c84b : 0x2e9b87, [index * 0.15, -0.27, -0.34], [0.18, 0.68 - Math.abs(index) * 0.07, 0.1], 1);
+    tailFeather.rotation.z = index * -0.17;
+  }
+  return group;
+}
+
+function createSuthonModel() {
+  const group = createStyledHumanoid({ outfit: 0x3f7a9e, trim: 0xf2c84b, crown: true, sash: true });
+  const bow = addStyledShape(group, new THREE.TorusGeometry(0.5, 0.035, 6, 20, Math.PI * 1.45), 0x75452e, [0.66, 0.72, 0], [1, 1.3, 1], [0, 0, -0.72]);
+  bow.material.roughness = 0.6;
+  addStyledShape(group, new THREE.CylinderGeometry(0.012, 0.012, 1.15, 5), 0xfff8e8, [0.67, 0.72, 0], [1, 1, 1], [0, 0, -0.2]);
+  addStyledShape(group, new THREE.CylinderGeometry(0.025, 0.025, 1.08, 6), 0x75452e, [0.64, 0.72, 0.04], [1, 1, 1], [0, 0, -0.42]);
+  addStyledShape(group, new THREE.ConeGeometry(0.055, 0.2, 6), 0xf2c84b, [0.87, 1.2, 0.04], [1, 1, 1], [0, 0, -0.42]);
+  return group;
+}
+
+function createLuangPuThuadModel() {
+  const group = createStyledHumanoid({
+    outfit: 0xd9822b,
+    trim: 0xf2c84b,
+    bald: true,
+    robe: true,
+    legColor: 0x8c4d24,
+    shoeColor: 0x8c4d24,
+  });
+  addOrb(group, 0xd99868, [0, 1.68, 0], [1.07, 0.78, 0.94], 2);
+  for (let index = 0; index < 9; index += 1) {
+    const angle = -0.25 + index * 0.42;
+    addOrb(group, 0x75452e, [Math.cos(angle) * 0.34, 0.84 + Math.sin(angle) * 0.24, 0.34], [0.08, 0.08, 0.07], 1);
+  }
+  addStyledShape(group, new THREE.CylinderGeometry(0.035, 0.055, 1.65, 8), 0x75452e, [0.65, 0.28, 0], [1, 1, 1]);
+  return group;
+}
+
+function createRoundedCharacterModel(creature) {
   const factories = {
     macchanu: createMacchanuModel,
     chalawan: createChalawanModel,
@@ -760,14 +1082,74 @@ function createBlockCharacterModel(creature) {
     suthon: createSuthonModel,
     "luang-pu-thuad": createLuangPuThuadModel,
   };
-  const model = (factories[creature.id] || createBlockHumanoid)();
-  model.name = `${creature.name_en} voxel character`;
-  model.userData.assetSource = "reference-inspired voxel";
+  const model = (factories[creature.id] || createStyledHumanoid)();
+  model.name = `${creature.name_en} stylised folklore character`;
+  model.userData.assetSource = "Thai chibi low-poly experiment";
   return model;
 }
 
 async function createCharacterModel(creature) {
-  return createBlockCharacterModel(creature);
+  return state.characterStyle === "boxy"
+    ? createBoxyCharacterModel(creature)
+    : createRoundedCharacterModel(creature);
+}
+
+function updateCharacterStyleButton() {
+  const isBoxy = state.characterStyle === "boxy";
+  ui.characterStyleName.textContent = isBoxy ? "Boxy" : "Rounded";
+  ui.characterStyleIcon.textContent = isBoxy ? "■" : "●";
+  ui.characterStyle.setAttribute("aria-pressed", String(isBoxy));
+  ui.characterStyle.setAttribute("aria-label", isBoxy ? "Use rounded characters" : "Use boxy characters");
+  ui.characterStyle.title = isBoxy ? "Switch to rounded characters" : "Switch to boxy characters";
+}
+
+function saveCharacterStyle(style) {
+  try {
+    window.localStorage.setItem(CHARACTER_STYLE_KEY, style);
+  } catch {
+    // The switch still works for this visit when storage is unavailable.
+  }
+}
+
+function disposeCharacterModel(model) {
+  model.traverse((child) => {
+    if (!child.isMesh) return;
+    child.geometry?.dispose();
+    if (Array.isArray(child.material)) child.material.forEach((meshMaterial) => meshMaterial.dispose());
+    else child.material?.dispose();
+  });
+}
+
+async function toggleCharacterStyle() {
+  if (!state.started || ui.characterStyle.disabled) return;
+  const nextStyle = state.characterStyle === "rounded" ? "boxy" : "rounded";
+  ui.characterStyle.disabled = true;
+
+  const replacements = await Promise.all(state.sprites.map(async (currentModel) => {
+    const creature = currentModel.userData.creature;
+    const model = await createCharacterModelForStyle(creature, nextStyle);
+    model.position.copy(currentModel.position);
+    model.rotation.copy(currentModel.rotation);
+    model.scale.copy(currentModel.scale);
+    model.userData.creature = creature;
+    model.userData.baseY = currentModel.userData.baseY;
+    model.userData.baseScale = currentModel.userData.baseScale;
+    model.userData.headingOffset = creature.id === "chalawan" && nextStyle === "rounded" ? -0.38 : 0;
+    scene.remove(currentModel);
+    disposeCharacterModel(currentModel);
+    scene.add(model);
+    return model;
+  }));
+
+  state.sprites = replacements;
+  state.characterStyle = nextStyle;
+  saveCharacterStyle(nextStyle);
+  updateCharacterStyleButton();
+  ui.characterStyle.disabled = false;
+}
+
+async function createCharacterModelForStyle(creature, style) {
+  return style === "boxy" ? createBoxyCharacterModel(creature) : createRoundedCharacterModel(creature);
 }
 
 async function addCreatureModels() {
@@ -787,6 +1169,7 @@ async function addCreatureModels() {
     model.userData.creature = creature;
     model.userData.baseY = baseY;
     model.userData.baseScale = baseScale;
+    model.userData.headingOffset = creature.id === "chalawan" && state.characterStyle === "rounded" ? -0.38 : 0;
     scene.add(model);
     state.sprites.push(model);
 
@@ -890,7 +1273,8 @@ function updateCreatures(elapsed) {
     const scalePulse = distance < MEET_DISTANCE ? 1 + Math.sin(elapsed * 5) * 0.025 : 1;
     const scale = model.userData.baseScale * scalePulse;
     model.scale.setScalar(scale);
-    model.rotation.y = Math.atan2(player.position.x - model.position.x, player.position.z - model.position.z);
+    model.rotation.y = Math.atan2(player.position.x - model.position.x, player.position.z - model.position.z)
+      + model.userData.headingOffset;
   });
 }
 
@@ -1193,6 +1577,7 @@ function bindControls() {
   ui.meet.addEventListener("click", () => openLegend(state.nearby));
   ui.reset.addEventListener("click", resetPlayer);
   ui.music.addEventListener("click", toggleMusic);
+  ui.characterStyle.addEventListener("click", toggleCharacterStyle);
   ui.help.addEventListener("click", () => ui.helpDialog.showModal());
   ui.closeHelp.addEventListener("click", () => ui.helpDialog.close());
   ui.helpDialog.addEventListener("click", (event) => {
@@ -1223,6 +1608,7 @@ async function start() {
     if (!response.ok) throw new Error(`Could not load ${DATA_URL}`);
     state.creatures = parseCsv(await response.text());
     ui.total.textContent = state.creatures.length;
+    updateCharacterStyleButton();
     buildWorld();
     bindControls();
     setCameraSize();

@@ -22,6 +22,10 @@
         <button id="reset-button" class="icon-button" type="button" aria-label="Return to the trailhead" title="Return to the trailhead">↻</button>
         <button id="music-button" class="icon-button" type="button" aria-label="Turn music on" title="Turn music on" aria-pressed="false">♫</button>
         <button id="help-button" class="icon-button" type="button" aria-label="How to explore" title="How to explore">?</button>
+        <button id="character-style-button" class="character-style-button" type="button" aria-label="Use boxy characters" title="Switch to boxy characters" aria-pressed="false">
+          <span id="character-style-icon" class="character-style-icon" aria-hidden="true">●</span>
+          <strong id="character-style-name" class="character-style-name">Rounded</strong>
+        </button>
         <div class="discoveries" aria-live="polite">
           <span>Legends met</span>
           <strong><span id="found-count">0</span> / <span id="total-count">9</span></strong>
@@ -89,6 +93,7 @@
           <div class="help-actions">
             <span><b>↻</b> Return to the trailhead</span>
             <span><b>♫</b> Play or pause music</span>
+            <span><b>● / ■</b> Switch rounded or boxy characters</span>
           </div>
         </div>
       </dialog>

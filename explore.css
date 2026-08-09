@@ -88,6 +88,36 @@ a {
   background: var(--lotus);
 }
 
+.character-style-button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 96px;
+  height: 44px;
+  padding: 4px 9px;
+  border: 3px solid var(--ink);
+  border-radius: 8px;
+  color: var(--ink);
+  background: var(--paper);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.character-style-button:hover,
+.character-style-button:focus-visible {
+  background: #ffe4a1;
+  outline: 3px solid #fff;
+  outline-offset: 2px;
+}
+
+.character-style-icon {
+  font-size: 1.25rem;
+}
+
+.character-style-name {
+  font-size: 0.76rem;
+}
+
 .game-tabs {
   display: inline-grid;
   grid-template-columns: repeat(2, minmax(92px, 1fr));
@@ -662,6 +692,17 @@ a {
     display: grid;
   }
 
+  .character-style-button {
+    justify-content: center;
+    min-width: 44px;
+    width: 44px;
+    padding: 0;
+  }
+
+  .character-style-name {
+    display: none;
+  }
+
   .quest-panel {
     top: auto;
     right: auto;
@@ -686,6 +727,17 @@ a {
   .game-header > .icon-button {
     width: 40px;
     height: 44px;
+  }
+
+  .character-style-button {
+    justify-content: center;
+    min-width: 40px;
+    width: 40px;
+    padding: 0;
+  }
+
+  .character-style-name {
+    display: none;
   }
 
   .discoveries > span {

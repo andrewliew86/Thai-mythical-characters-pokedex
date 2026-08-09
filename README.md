@@ -20,8 +20,11 @@ legendary characters from across Thailand.
 
 - Explore a procedurally generated isometric world with rivers, forests, beaches,
   Thai temples, pagodas, shrines, and an offshore pier.
-- Meet nine chunky voxel-style folklore characters inspired by the supplied
-  block-character references and placed in environments connected to their stories.
+- Meet nine rounded low-poly folklore characters with expressive chibi faces,
+  Thai costume details, and signature props, placed in environments connected
+  to their stories.
+- Switch the full cast between the rounded default style and the original
+  Minecraft-inspired boxy style; the preference is remembered automatically.
 - Discover a character by approaching them, then open their description, powers,
   measurements, and stats.
 - Open the in-world question-mark guide at any time for movement and discovery
@@ -38,8 +41,8 @@ legendary characters from across Thailand.
 - `explore.html`, `explore.css`, and `explore.js` power the Three.js 3D World.
 - `data/creatures.csv` stores the folklore entries.
 - `assets/creatures/*.png` stores the Field Guide character portraits.
-- `explore.js` builds the web-ready voxel characters from lightweight Three.js
-  block geometry, including each legend's costume and signature accessories.
+- `explore.js` builds the web-ready low-poly characters from lightweight Three.js
+  geometry, including each legend's costume and signature accessories.
 - `assets/screenshots/` stores README and project screenshots.
 
 The project is entirely static and can be hosted directly on GitHub Pages.
@@ -62,23 +65,28 @@ Open the Field Guide at `http://localhost:8000` or open the 3D World directly at
 3. Set the row's `image` value, for example
    `assets/creatures/new-legend.png`.
 4. Add the character's world position in `explore.js`.
-5. Add a block-character builder and register it in
-   `createBlockCharacterModel()` in `explore.js`.
+5. Add rounded and boxy character builders and register them in
+   `createRoundedCharacterModel()` and `createBoxyCharacterModel()` in `explore.js`.
 
 Keep values containing commas inside quotes, such as
 `"Songkhla, Pattani, and sea routes"`.
 
 ## Character Art Direction
 
-The active 3D cast is assembled directly in `explore.js` from compact block
-geometry. All nine characters share the supplied references' large square head,
-short body, rectangular limbs, and crisp voxel silhouette. Character-specific
-details keep each legend readable at game scale: Macchanu has a fish tail and
-trident, Chalawan has a crocodile body and crown, Phra Aphai Mani carries his
-flute, Manora has golden wings, and Luang Pu Thuad wears a saffron robe and beads.
+The active 3D cast is assembled directly in `explore.js` from compact, rounded
+low-poly geometry. All nine characters share a playful adventurer-style silhouette:
+large expressive faces, short proportions, layered outfits, polished gold trim,
+and a mix of soft and faceted shapes. Character-specific details keep each legend
+readable at game scale: Macchanu has monkey ears, a fish tail and trident; Chalawan
+has a crowned crocodile body; Phra Aphai Mani carries his flute; Manora has layered
+gold-and-teal wings; and Luang Pu Thuad wears a saffron robe and prayer beads.
 
 Because the characters are generated at runtime, their palettes, proportions,
-and accessories can be adjusted directly in the Three.js source.
+expressions, and accessories can be adjusted directly in the Three.js source.
+The Characters switch in the 3D World swaps the whole cast live without moving
+the player or clearing discovered legends. Rounded is the default for new visitors.
+Add `?cast-preview` to `explore.html` to gather the full experimental cast near
+the trailhead for quick visual review.
 
 ## Publish on GitHub Pages
 
