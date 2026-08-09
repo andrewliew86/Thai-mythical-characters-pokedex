@@ -1124,28 +1124,36 @@ async function toggleCharacterStyle() {
   if (!state.started || ui.characterStyle.disabled) return;
   const nextStyle = state.characterStyle === "rounded" ? "boxy" : "rounded";
   ui.characterStyle.disabled = true;
+  ui.characterStyle.setAttribute("aria-busy", "true");
+  ui.characterStyleIcon.textContent = "↻";
+  ui.characterStyleName.textContent = "Switching";
 
-  const replacements = await Promise.all(state.sprites.map(async (currentModel) => {
-    const creature = currentModel.userData.creature;
-    const model = await createCharacterModelForStyle(creature, nextStyle);
-    model.position.copy(currentModel.position);
-    model.rotation.copy(currentModel.rotation);
-    model.scale.copy(currentModel.scale);
-    model.userData.creature = creature;
-    model.userData.baseY = currentModel.userData.baseY;
-    model.userData.baseScale = currentModel.userData.baseScale;
-    model.userData.headingOffset = creature.id === "chalawan" && nextStyle === "rounded" ? -0.38 : 0;
-    scene.remove(currentModel);
-    disposeCharacterModel(currentModel);
-    scene.add(model);
-    return model;
-  }));
+  try {
+    await new Promise((resolve) => window.requestAnimationFrame(resolve));
+    const replacements = await Promise.all(state.sprites.map(async (currentModel) => {
+      const creature = currentModel.userData.creature;
+      const model = await createCharacterModelForStyle(creature, nextStyle);
+      model.position.copy(currentModel.position);
+      model.rotation.copy(currentModel.rotation);
+      model.scale.copy(currentModel.scale);
+      model.userData.creature = creature;
+      model.userData.baseY = currentModel.userData.baseY;
+      model.userData.baseScale = currentModel.userData.baseScale;
+      model.userData.headingOffset = creature.id === "chalawan" && nextStyle === "rounded" ? -0.38 : 0;
+      scene.remove(currentModel);
+      disposeCharacterModel(currentModel);
+      scene.add(model);
+      return model;
+    }));
 
-  state.sprites = replacements;
-  state.characterStyle = nextStyle;
-  saveCharacterStyle(nextStyle);
-  updateCharacterStyleButton();
-  ui.characterStyle.disabled = false;
+    state.sprites = replacements;
+    state.characterStyle = nextStyle;
+    saveCharacterStyle(nextStyle);
+  } finally {
+    updateCharacterStyleButton();
+    ui.characterStyle.removeAttribute("aria-busy");
+    ui.characterStyle.disabled = false;
+  }
 }
 
 async function createCharacterModelForStyle(creature, style) {
