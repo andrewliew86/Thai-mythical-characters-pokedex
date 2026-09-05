@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;600;700;800&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="explore.css?v=20260809-2">
+    <link rel="stylesheet" href="explore.css?v=20260905-4">
   </head>
   <body>
     <main class="world-shell">
@@ -36,6 +36,20 @@
         <span id="region-kicker">Now exploring</span>
         <strong id="region-name">Central Thailand</strong>
       </section>
+
+      <div class="island-title"><span>THAI MYTHIDEX</span><strong>A little island of legends.</strong></div>
+      <div class="island-tools">
+        <button id="time-button" class="soft-button" type="button" aria-pressed="false">☀ Slow afternoon</button>
+        <button id="journal-button" class="soft-button" type="button">▤ Pocket journal <span id="bag-count">0</span></button>
+      </div>
+      <aside class="map-card" aria-label="Island map: north is up; white dots are legends, pink dots are friends, dark dot is you">
+        <div><strong>Your little corner</strong><span>N ↑</span></div>
+        <canvas id="island-map" width="180" height="150" aria-label="Live map of the island"></canvas>
+        <span>♥ <b id="friend-count">0</b> / 9 friendships</span>
+      </aside>
+      <div class="control-hint"><kbd>W A S D</kbd> walk <span>·</span> <kbd>Shift</kbd> run <span>·</span> walk up to meet & collect <span>·</span> <kbd>J</kbd> journal</div>
+      <button id="gather-button" class="gather-button" type="button" hidden>F · Collect</button>
+      <div id="island-toast" class="island-toast" role="status" hidden></div>
 
       <section class="quest-panel" aria-label="Current objective">
         <span class="quest-mark" aria-hidden="true">✦</span>
@@ -80,15 +94,15 @@
         <div class="help-content">
           <div class="help-step">
             <strong>Move around</strong>
-            <p>Use the arrow keys or WASD. On mobile, hold the on-screen arrows.</p>
+            <p>Use the arrow keys or WASD. Hold Shift to run. On mobile, hold the on-screen arrows. Cross the river on the wooden bridges.</p>
           </div>
           <div class="help-step">
             <strong>Meet a legend</strong>
-            <p>Walk close to a folklore character, then choose “Meet” or press E.</p>
+            <p>Walk into a folklore character to open their card automatically. After closing it, step away before approaching again. You can also choose “Meet” or press E from nearby.</p>
           </div>
           <div class="help-step">
             <strong>Explore more</strong>
-            <p>Follow the paths into each region and try to discover all nine legends.</p>
+            <p>Walk over mangoes, lotus flowers, and shells to collect them automatically. F and the Collect button also work from nearby. Give each legend a gift to make a friend. Open your pocket journal with J to see your progress, saved on this browser. Gathered items return after two minutes.</p>
           </div>
           <div class="help-actions">
             <span><b>↻</b> Return to the trailhead</span>
@@ -96,6 +110,12 @@
             <span><b>● / ■</b> Switch rounded or boxy characters</span>
           </div>
         </div>
+      </dialog>
+
+      <dialog id="journal-dialog" class="help-dialog journal-dialog" aria-labelledby="journal-title">
+        <button id="close-journal" class="icon-button close-button" type="button" aria-label="Close journal">×</button>
+        <span class="journal-kicker">LITTLE THINGS, LOVELY MEMORIES</span><h2 id="journal-title">Your pocket journal</h2>
+        <div id="journal-content"></div><small id="save-status">Saved automatically on this browser</small>
       </dialog>
 
       <div id="error-message" class="error-message" hidden></div>
@@ -108,6 +128,6 @@
         }
       }
     </script>
-    <script type="module" src="explore.js?v=20260809-2"></script>
+    <script type="module" src="explore.js?v=20260905-5"></script>
   </body>
 </html>

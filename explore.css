@@ -110,6 +110,8 @@ a {
   outline-offset: 2px;
 }
 
+/* A softer, paper-and-sage island interface. */
+
 .character-style-button:disabled {
   opacity: 0.72;
   cursor: wait;
@@ -853,3 +855,125 @@ a {
     animation-iteration-count: 1 !important;
   }
 }
+
+/* Cozy island HUD */
+:root { --ink:#304d43; --paper:#fff9eb; --jade:#557e68; }
+.game-header { top:22px; left:24px; gap:8px; filter:none; }
+.icon-button,.character-style-button,.game-tabs,.discoveries { border:1px solid #fff9e9bb; border-radius:15px; box-shadow:0 4px 16px #35544718; }
+.icon-button,.character-style-button,.game-tabs { background:#fff9ebed; }
+.game-tabs { border-radius:22px; padding:3px; }
+.game-tabs a { min-height:38px; padding:0 17px; }
+.game-tabs a.active { border-radius:18px; background:#557e68; }
+.game-tabs a+a { border:0; }
+.discoveries { background:#557e68; padding:8px 15px; }
+.discoveries>span { font-size:0.55rem; letter-spacing:1px; }
+.character-style-button { min-width:85px; }
+.region-banner { top:142px;left:28px;transform:none;min-width:0;padding:0;background:none;border:0;clip-path:none;text-align:left; }
+.region-banner span { color:#537362;letter-spacing:1.6px;font-size:0.58rem; }
+.region-banner strong { font-size:1rem; }
+.island-title { position:fixed;z-index:8;top:91px;left:28px;display:grid;gap:2px;pointer-events:none;text-shadow:0 1px 8px #fff9eb; }
+.island-title span { font-size:0.58rem;font-weight:900;letter-spacing:2.8px;color:#557765; }
+.island-title strong { font-size:1.4rem;letter-spacing:-0.5px; }
+.island-tools { position:fixed;z-index:10;top:24px;right:24px;display:flex;gap:8px; }
+.soft-button { border:1px solid #d9dfcc;background:#fff9eb;color:#304d43;border-radius:20px;padding:11px 16px;font-size:0.75rem;font-weight:800;cursor:pointer; }
+.soft-button:hover { background:#eff0d8; }
+.soft-button:disabled { opacity:0.6;cursor:default; }
+.soft-button span { display:inline-block;margin-left:6px;min-width:22px;background:#e9d7ac;border-radius:50%;padding:2px; }
+.quest-panel { top:auto;right:auto;bottom:71px;left:26px;max-width:290px;border:1px solid #fff9eb;border-radius:18px;box-shadow:0 5px 20px #35544713;background:#fff9ebef;padding:13px 15px; }
+.quest-mark { border:0;background:#e7d0a0;color:#806842;border-radius:50%;box-shadow:none; }
+.quest-panel strong { font-size:0.75rem;line-height:1.45; }
+.quest-panel div>span { color:#7f9171;letter-spacing:1.5px;font-size:0.56rem; }
+.map-card { position:fixed;z-index:8;bottom:26px;right:26px;width:204px;padding:12px;background:#fff9ebed;border:1px solid #fff;border-radius:22px;box-shadow:0 6px 25px #3554471c; }
+.map-card>div { display:flex;justify-content:space-between;font-size:0.65rem;margin-bottom:8px; }
+.map-card canvas { width:180px;height:150px;border-radius:13px;display:block; }
+.map-card>span { display:block;font-size:0.63rem;text-align:center;padding-top:8px;color:#95715f; }
+.control-hint { position:fixed;bottom:25px;left:28px;z-index:8;display:flex;align-items:center;gap:7px;font-size:0.65rem;color:#405e4c;background:#fff9ebbb;padding:8px 12px;border-radius:12px; }
+.control-hint kbd { font:inherit;font-weight:900; }
+.control-hint span { opacity:0.4; }
+.meet-button,.gather-button { position:fixed;z-index:9;left:50%;transform:translateX(-50%);border:1px solid #fff6d6;border-radius:25px;padding:13px 22px;background:#fff2c8;color:#4c6045;font:800 0.85rem Nunito,sans-serif;box-shadow:0 5px 18px #344c4324;cursor:pointer; }
+.meet-button { bottom:82px; }
+.gather-button { bottom:28px;background:#557e68;color:#fff9eb; }
+[hidden] { display:none !important; }
+.island-toast { position:fixed;z-index:30;top:90px;left:50%;transform:translateX(-50%);padding:13px 24px;border-radius:22px;background:#fff9eb;box-shadow:0 5px 25px #304d4326;max-width:90vw;text-align:center;font-size:0.8rem;font-weight:800;pointer-events:none; }
+.legend-dialog,.help-dialog { border:1px solid #e7dfcc;border-radius:25px;box-shadow:0 20px 80px #253f4540;color:#304d43; }
+.legend-dialog::backdrop,.help-dialog::backdrop { background:#24483966;backdrop-filter:blur(5px); }
+.legend-hero { background:#eaf0d7;border-bottom:1px solid #d8ddc5; }
+.legend-image-wrap { border:0;border-radius:20px;background:#fff9eb;box-shadow:none; }
+.legend-tags span,.legend-fact,.power-list li { border:0;border-radius:10px;box-shadow:none; }
+.close-button { z-index:2; }
+.friend-request { display:flex;align-items:center;gap:14px;padding:22px 65px 22px 24px;background:#fbf0d7; }
+.friend-heart { font-size:2rem;color:#b9767b; }
+.friend-request strong { font-size:0.85rem; }
+.friend-request p { font-size:0.8rem;margin:3px 0; }
+.friend-request button { flex-shrink:0;margin-left:auto; }
+.journal-dialog { padding:30px;width:min(520px,94vw);max-height:85vh;overflow:auto;background:#fff9eb; }
+.journal-kicker { color:#869273;font-size:0.58rem;letter-spacing:1.7px; }
+.journal-dialog h2 { margin:5px 0 14px;font-size:1.7rem; }
+.journal-intro { color:#6e7b68;font-size:0.82rem;line-height:1.6; }
+.bag-grid { display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:20px 0; }
+.bag-grid>div { display:grid;justify-items:center;gap:4px;border-radius:18px;background:#f0ecd9;padding:14px; }
+.bag-grid span { font-size:1.9rem;color:#c5899e; }
+.bag-grid strong { font-size:1.4rem; }
+.bag-grid small { font-size:0.7rem;color:#718068; }
+.journal-dialog h3 { font-size:0.85rem;display:flex;justify-content:space-between; }
+.friend-list { display:grid;gap:0; }
+.friend-list>div { display:flex;align-items:center;gap:13px;padding:10px 0;border-bottom:1px solid #eae5d7; }
+.friend-list>div>span { color:#be858b;font-size:1.4rem; }
+.friend-list strong,.friend-list small { display:block; }
+.friend-list strong { font-size:0.8rem; }
+.friend-list small { font-size:0.7rem;color:#87907b; }
+#save-status { color:#7c8e70;font-size:0.65rem; }
+button:focus-visible,a:focus-visible { outline:3px solid #bf8b51;outline-offset:3px; }
+.touch-controls button { border:1px solid #fff9eb;border-radius:15px;background:#fff9ebe6;color:#557e68;box-shadow:0 3px 10px #304d4320; }
+@media(max-width:1100px) {
+ .island-tools { top:82px;right:18px; }
+ .island-title strong { font-size:1.15rem; }
+ .map-card { width:160px;right:18px;bottom:24px; }
+ .map-card canvas { width:136px;height:113px; }
+ .character-style-name { display:none; }
+ .character-style-button { min-width:44px; }
+}
+@media(max-width:760px) {
+ .game-header { top:12px;left:12px;gap:5px; }
+ .game-tabs a { padding:0 10px; }
+ .island-title { top:77px;left:16px; }
+ .region-banner { top:127px;left:16px; }
+ .island-tools { top:171px;left:14px;right:auto;gap:5px; }
+ .soft-button { padding:10px 12px;font-size:0.67rem; }
+ .map-card { display:none; }
+ .control-hint { display:none; }
+ .quest-panel { bottom:16px;left:14px;max-width:calc(100vw - 185px);padding:9px; }
+ .quest-panel strong { font-size:0.66rem; }
+ .touch-controls { display:grid; }
+ .meet-button { bottom:171px;font-size:0.75rem; }
+ .gather-button { bottom:120px;font-size:0.75rem; }
+ .friend-request { flex-wrap:wrap;padding:22px 50px 18px 18px; }
+ .friend-request>div { flex:1; }
+ .friend-request button { margin-left:36px; }
+ .island-toast { top:226px;width:max-content;max-width:90vw; }
+}
+@media(max-width:390px) {
+ .game-header { gap:4px;left:8px; }
+ .game-header>.icon-button { width:34px; }
+ .game-tabs { grid-template-columns:repeat(2,minmax(55px,1fr)); }
+ .game-tabs a { padding:0 6px; }
+ .character-style-button { min-width:34px;width:34px; }
+ .discoveries { padding:9px 7px; }
+}
+.legend-hero h2 { color:#304d43;text-shadow:none; }
+.legend-thai { color:#698267; }
+.legend-number { border:0;background:#e9d7aa;color:#6f674a; }
+.legend-body h3 { color:#60816a; }
+.legend-track { border:0;border-radius:10px;background:#e6e8d5; }
+.legend-fill { background:linear-gradient(90deg,#85ad82,#b5c988); }
+
+/* Keep the optional cast review free of scenery and interface overlap. */
+.cast-preview .island-title,
+.cast-preview .region-banner,
+.cast-preview .island-tools,
+.cast-preview .quest-panel,
+.cast-preview .map-card,
+.cast-preview .control-hint,
+.cast-preview .touch-controls,
+.cast-preview .gather-button,
+.cast-preview .meet-button { display:none; }

@@ -5,7 +5,7 @@ legendary characters from across Thailand.
 
 **Live app:** [andrewliew86.github.io/Thai-mythical-characters-pokedex](https://andrewliew86.github.io/Thai-mythical-characters-pokedex/)
 
-![Thai Mythidex 3D World with the player exploring Central Thailand](assets/screenshots/thai-mythidex-3d-world.png)
+![The rebuilt Thai Mythidex 3D island with rounded folklore characters, smooth trees, winding paths, collectibles, temples, and a live minimap](assets/screenshots/thai-mythidex-3d-world.png)
 
 ## Features
 
@@ -18,31 +18,51 @@ legendary characters from across Thailand.
 
 ### 3D World
 
-- Explore a procedurally generated isometric world with rivers, forests, beaches,
-  Thai temples, pagodas, shrines, and an offshore pier.
-- Meet nine rounded low-poly folklore characters with expressive chibi faces,
-  Thai costume details, and signature props, placed in environments connected
-  to their stories.
+- Explore a cozy isometric island with continuous rolling terrain, sandy shores,
+  winding paths, wooden river crossings, fruit trees, flowers, butterflies, Thai
+  temples, and an offshore pier. Switch between afternoon and golden-hour light.
+- Play as a rounded explorer with a straw hat, backpack, and animated limbs.
+- Walk over mangoes, lotus flowers, and shells to collect them automatically.
+  F and the Collect button also work from nearby. Items return after two minutes.
+  Give each legend their requested gift to build nine friendships and earn the
+  Island Friend journal keepsake.
+- Open the pocket journal with J to inspect inventory and friendships. Discoveries,
+  gifts, inventory, and harvest timers save automatically in this browser.
+- Use the live minimap to locate legends and keep track of your position.
+- Meet nine individually designed folklore figurines with large expressive eyes,
+  blinking, curved Thai crowns, embroidered outfits, and distinct silhouettes.
+  Manora has animated feathered wings; Macchanu has a merfolk tail; Chalawan
+  has a tapered crocodile tail; and the monk has a calm face and an alms bowl.
+- Explore beneath curved, ringed coconut palms with arching fronds, smooth
+  broadleaf crowns, and rounded conifer branches.
 - Switch the full cast between the rounded default style and the original
   Minecraft-inspired boxy style; the preference is remembered automatically.
-- Discover a character by approaching them, then open their description, powers,
-  measurements, and stats.
+- Walk into a character to open their card automatically. Dismissing it keeps
+  it closed until you step away and return. E and Meet remain optional shortcuts.
 - Open the in-world question-mark guide at any time for movement and discovery
   instructions.
 - Listen to an original Thai-inspired chiptune soundtrack with plucked melodies,
   bass, and gong accents.
 - Move with WASD or the arrow keys, press E to meet a nearby legend, and press R
-  to return to the trailhead.
+  to return to the trailhead. Hold Shift to run.
 - Use the on-screen directional controls on touch devices.
 
 ## Project Structure
 
 - `index.html`, `styles.css`, and `app.js` power the Field Guide.
 - `explore.html`, `explore.css`, and `explore.js` power the Three.js 3D World.
+- `island-life.js` handles collecting, gifts, the journal, map, and ambient wildlife.
+- `island-progress.js` validates saved progress and gift transactions.
+- `island-contact.js` handles contact entry, exit, and repeat-trigger prevention.
+- `folklore-characters.js` builds and animates the redesigned rounded cast.
+- `island-trees.js` builds the curved coconut palms.
+- `tests/island-progress.test.mjs` checks save recovery and the friendship loop.
+- `tests/island-contact.test.mjs` checks automatic contacts, dismissal, re-entry,
+  overlapping characters, modal pauses, and collectible respawns.
 - `data/creatures.csv` stores the folklore entries.
 - `assets/creatures/*.png` stores the Field Guide character portraits.
-- `explore.js` builds the web-ready low-poly characters from lightweight Three.js
-  geometry, including each legend's costume and signature accessories.
+- `explore.js` assembles the world, handles movement, and retains the original
+  boxy character builders as an optional style.
 - `assets/screenshots/` stores README and project screenshots.
 
 The project is entirely static and can be hosted directly on GitHub Pages.
@@ -65,28 +85,25 @@ Open the Field Guide at `http://localhost:8000` or open the 3D World directly at
 3. Set the row's `image` value, for example
    `assets/creatures/new-legend.png`.
 4. Add the character's world position in `explore.js`.
-5. Add rounded and boxy character builders and register them in
-   `createRoundedCharacterModel()` and `createBoxyCharacterModel()` in `explore.js`.
+5. Register a rounded builder in `folklore-characters.js` and a boxy builder in
+   `createBoxyCharacterModel()` in `explore.js`.
+6. Add a gift request in `island-progress.js`.
 
 Keep values containing commas inside quotes, such as
 `"Songkhla, Pattani, and sea routes"`.
 
 ## Character Art Direction
 
-The active 3D cast is assembled directly in `explore.js` from compact, rounded
-low-poly geometry. All nine characters share a playful adventurer-style silhouette:
-large expressive faces, short proportions, layered outfits, polished gold trim,
-and a mix of soft and faceted shapes. Character-specific details keep each legend
-readable at game scale: Macchanu has monkey ears, a fish tail and trident; Chalawan
-has a crowned crocodile body; Phra Aphai Mani carries his flute; Manora has layered
-gold-and-teal wings; and Luang Pu Thuad wears a saffron robe and prayer beads.
+The active cast is assembled in `folklore-characters.js` from smooth sculptural
+geometry. Faces use large glossy eyes, subtle blush, smiles, and occasional
+blinks. Costumes use curved profiles, gold embroidery, jeweled accents, and
+Thai-inspired tiered crowns. Each legend has its own accessories and silhouette;
+the twins have complementary dresses, Phra Aphai Mani holds his flute, Suthon
+carries a bow and quiver, and Nang Phisua Samut has tusks and braided hair.
 
-Because the characters are generated at runtime, their palettes, proportions,
-expressions, and accessories can be adjusted directly in the Three.js source.
-The Characters switch in the 3D World swaps the whole cast live without moving
-the player or clearing discovered legends. Rounded is the default for new visitors.
-Add `?cast-preview` to `explore.html` to gather the full experimental cast near
-the trailhead for quick visual review.
+The Characters switch swaps the cast live without clearing discoveries or
+friendships. Rounded is the default for new visitors. Add `?cast-preview` to
+`explore.html` for an unobstructed, front-facing arrangement of all nine designs.
 
 ## Publish on GitHub Pages
 
@@ -94,3 +111,16 @@ the trailhead for quick visual review.
 2. Open **Settings > Pages** in the GitHub repository.
 3. Choose **Deploy from a branch**.
 4. Select `main` and `/root`, then save.
+
+## Validate island progress
+
+Run `node tests/island-progress.test.mjs` and
+`node tests/island-contact.test.mjs` from the repository root. The checks
+cover malformed saves, inventory bounds, gift prerequisites, duplicate gifts,
+save round-trips, and completing all nine friendships. For a browser check,
+walk over the mango near the trailhead, walk into Macchanu, give the mango, and reload:
+the journal should retain the friendship and the consumed inventory.
+
+The island is an original cozy interpretation of the existing folklore world.
+Character requests are fictional game dialogue, separate from the sourced lore.
+The supplied Mini Biome World screenshot informed the cozy world direction.

@@ -1,10 +1,13 @@
 import * as THREE from "three";
+import { createIslandLife } from './island-life.js?v=20260905-3';
+import { createContactGate } from './island-contact.js?v=20260905-3';
+import { createPalmTree } from './island-trees.js?v=20260905-3';
+import { createFolkloreCharacter, animateFolkloreCharacter } from './folklore-characters.js?v=20260905-5';
 
 const DATA_URL = "data/creatures.csv";
 const WORLD_RADIUS_X = 25;
 const WORLD_RADIUS_Z = 22;
-const TILE_SIZE = 2;
-const MOVE_SPEED = 6.2;
+const MOVE_SPEED = 4.5;
 const MEET_DISTANCE = 4.2;
 const CHARACTER_STYLE_KEY = "thai-mythidex-character-style";
 const CAST_PREVIEW = new URLSearchParams(window.location.search).has("cast-preview");
@@ -30,15 +33,9 @@ const worldCreatureSpots = {
 };
 
 const previewCreatureSpots = {
-  chalawan: [1, 3],
-  macchanu: [-6, -1],
-  "phra-aphai-mani": [-3.5, -1],
-  "nang-phisua-samut": [-1, -1],
-  "phra-lo": [1.5, -1],
-  "phra-phuean-phaeng": [4.2, -1],
-  manora: [-8.5, -1],
-  suthon: [-5.3, 3],
-  "luang-pu-thuad": [-2.2, 3],
+  macchanu: [-5.5,-5.5], chalawan: [0,-5.5], 'phra-aphai-mani': [5.5,-5.5],
+  'nang-phisua-samut': [-5.5,0], 'phra-lo': [0,0], 'phra-phuean-phaeng': [5.5,0],
+  manora: [-5.5,5.5], suthon: [0,5.5], 'luang-pu-thuad': [5.5,5.5],
 };
 
 const creatureSpots = CAST_PREVIEW ? previewCreatureSpots : worldCreatureSpots;
@@ -79,7 +76,6 @@ const state = {
   sprites: [],
   found: new Set(),
   nearby: null,
-  lastAutoMeet: null,
   activeRegion: "",
   keys: new Set(),
   touch: new Set(),
@@ -100,7 +96,9 @@ let camera;
 let renderer;
 let player;
 let clock;
-let terrainHeights = new Map();
+let islandLife;
+const obstacles = [];
+const encounterGate = createContactGate(0.85);
 
 function parseCsv(text) {
   const rows = [];
@@ -154,21 +152,16 @@ function biomeAt(x, z) {
 }
 
 function terrainHeight(x, z) {
-  const biome = biomeAt(x, z);
-  const ripple = Math.sin(x * 0.36) * 0.13 + Math.cos(z * 0.31) * 0.12;
-  const random = (seededNoise(Math.round(x), Math.round(z)) - 0.5) * 0.22;
-  if (biome === "north") {
-    return 1.5 + Math.max(0, (-z - 7) * 0.12) + ripple * 2 + random;
-  }
-  if (biome === "coast") return 0.55 + ripple + random;
-  if (biome === "south") return 0.9 + ripple * 1.4 + random;
-  return 0.75 + ripple + random;
+  const north = THREE.MathUtils.smoothstep(-z, 5, 20);
+  const shore = THREE.MathUtils.smoothstep(Math.hypot(x / 25, z / 22), 0.78, 1);
+  const coast = THREE.MathUtils.smoothstep(x, 6, 18);
+  return (0.62 + north * 1.8 + Math.sin(x * 0.22) * 0.12 + Math.cos(z * 0.24) * 0.12) * (1-shore*0.86) - coast*0.14;
 }
 
 function groundHeight(x, z) {
-  const gridX = Math.round(x / TILE_SIZE) * TILE_SIZE;
-  const gridZ = Math.round(z / TILE_SIZE) * TILE_SIZE;
-  return terrainHeights.get(`${gridX},${gridZ}`) ?? terrainHeight(x, z);
+  if (isOnPier(x,z)) return 0.07;
+  if ([-5,1].some(cz => Math.abs(z-cz)<1 && Math.abs(x-(-11+Math.sin(cz*0.42)*1.25))<1.87)) return terrainHeight(x,z)+0.185;
+  return terrainHeight(x, z);
 }
 
 function isOnIsland(x, z) {
@@ -183,7 +176,11 @@ function isOnPier(x, z) {
 }
 
 function isWalkable(x, z) {
-  return isOnIsland(x, z) || isOnPier(x, z);
+  if (!isOnIsland(x, z) && !isOnPier(x, z)) return false;
+  if (obstacles.some(o => Math.hypot(x-o.x,z-o.z)<o.radius+0.24)) return false;
+  // Two wooden crossings connect the riverbanks; banks remain approachable.
+  if (z > -6 && z < 10 && Math.abs(x-(-11+Math.sin(z*0.42)*1.25))<1.1 && Math.abs(z-1)>1.2 && Math.abs(z+5)>1.2) return false;
+  return true;
 }
 
 function material(color, roughness = 0.9) {
@@ -201,8 +198,8 @@ function addMesh(geometry, meshMaterial, x, y, z, parent = scene) {
 
 function buildWorld() {
   scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x9ed9e8);
-  scene.fog = new THREE.Fog(0xa9dce4, 29, 70);
+  scene.background = new THREE.Color(0xb6dfde);
+  scene.fog = new THREE.Fog(0xb6dfde, 42, 95);
 
   camera = new THREE.OrthographicCamera(-14, 14, 9, -9, 0.1, 120);
   camera.position.set(17, 22, 17);
@@ -215,13 +212,13 @@ function buildWorld() {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.08;
+  renderer.toneMappingExposure = 1;
   ui.world.appendChild(renderer.domElement);
 
-  const hemisphere = new THREE.HemisphereLight(0xfff6d4, 0x447c70, 2.3);
+  const hemisphere = new THREE.HemisphereLight(0xfff6e5, 0x628c79, 2.2);
   scene.add(hemisphere);
 
-  const sunlight = new THREE.DirectionalLight(0xfff1c9, 3.3);
+  const sunlight = new THREE.DirectionalLight(0xffefd4, 2.5);
   sunlight.position.set(-16, 28, 12);
   sunlight.castShadow = true;
   sunlight.shadow.mapSize.set(2048, 2048);
@@ -230,13 +227,15 @@ function buildWorld() {
   sunlight.shadow.camera.top = 34;
   sunlight.shadow.camera.bottom = -34;
   sunlight.shadow.bias = -0.0008;
+  sunlight.shadow.normalBias = 0.035;
+  sunlight.shadow.radius = 3;
   scene.add(sunlight);
 
   const water = addMesh(
-    new THREE.CylinderGeometry(35, 35, 0.7, 64),
+    new THREE.CylinderGeometry(90, 90, 0.7, 96),
     new THREE.MeshPhysicalMaterial({
-      color: 0x35aabd,
-      roughness: 0.24,
+      color: 0x65bbbe,
+      roughness: 0.38,
       metalness: 0.05,
       transparent: true,
       opacity: 0.9,
@@ -249,75 +248,94 @@ function buildWorld() {
 
   buildTerrain();
   buildRiver();
-  addEnvironmentDetails();
+  if (!CAST_PREVIEW) addEnvironmentDetails();
   player = createPlayer();
-  const playerStart = CAST_PREVIEW ? [-3.5, 7] : [-5, 1];
-  player.position.set(playerStart[0], groundHeight(playerStart[0], playerStart[1]) + 0.65, playerStart[1]);
+  const playerStart = CAST_PREVIEW ? [-11, 9] : [-5, 1];
+  player.position.set(playerStart[0], groundHeight(playerStart[0], playerStart[1]) + 1.22, playerStart[1]);
   scene.add(player);
+  islandLife = createIslandLife({ THREE, scene, state, player, groundHeight, isOnIsland, noise: seededNoise, sunlight, hemisphere });
   clock = new THREE.Clock();
 }
 
 function buildTerrain() {
-  const tileGeometry = new THREE.BoxGeometry(TILE_SIZE * 0.98, 1, TILE_SIZE * 0.98);
-  const palette = {
-    central: [material(0x8ec85c), material(0xa6d469)],
-    coast: [material(0xe6c96f), material(0xf1d986)],
-    north: [material(0x679d55), material(0x7cac62)],
-    south: [material(0x4d9c68), material(0x62b274)],
-  };
+  const geometry = new THREE.PlaneGeometry(50,44,100,88);
+  geometry.rotateX(-Math.PI/2);
+  const positions=geometry.attributes.position, colors=[];
+  const grass=new THREE.Color(0x93bf79), north=new THREE.Color(0x749e79), sand=new THREE.Color(0xe9d5a4);
+  for(let i=0;i<positions.count;i++) {
+    const x=positions.getX(i), z=positions.getZ(i), radius=Math.hypot(x/25,z/22);
+    positions.setY(i,radius>1 ? -0.65 : terrainHeight(x,z)+0.55);
+    const c=grass.clone().lerp(north,THREE.MathUtils.smoothstep(-z,6,18));
+    c.lerp(sand,Math.max(THREE.MathUtils.smoothstep(radius,0.85,0.98),THREE.MathUtils.smoothstep(x,7,17)*(1-THREE.MathUtils.smoothstep(z,9,13))));
+    c.multiplyScalar(0.98+Math.sin(x*1.1+z*0.7)*0.018);
+    colors.push(c.r,c.g,c.b);
+  }
+  geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geometry.computeVertexNormals();
+  const terrain=addMesh(geometry,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1}),0,0,0);terrain.castShadow=false;
+  buildPaths();
+}
 
-  for (let x = -24; x <= 24; x += TILE_SIZE) {
-    for (let z = -22; z <= 22; z += TILE_SIZE) {
-      if (!isOnIsland(x, z)) continue;
-      const height = terrainHeight(x, z);
-      terrainHeights.set(`${x},${z}`, height);
-      const biome = biomeAt(x, z);
-      const tileMaterial = palette[biome][seededNoise(x, z) > 0.54 ? 1 : 0];
-      const tile = addMesh(tileGeometry, tileMaterial, x, height / 2, z);
-      tile.scale.y = height + 0.55;
-    }
+function buildPaths() {
+  const trails = [ [[-14,1],[-5,3],[2,3],[12,4],[17,7]], [[-5,3],[-4,-4],[-7,-11],[-10,-14]], [[-5,3],[0,7],[5,12],[10,16]] ];
+  for(const trail of trails) {
+    const curve=new THREE.CatmullRomCurve3(trail.map(([x,z])=>new THREE.Vector3(x,0,z)));
+    const points=curve.getPoints(90),vertices=[],indices=[];
+    points.forEach((p,i)=>{const tangent=curve.getTangent(i/90);const side=new THREE.Vector3(-tangent.z,0,tangent.x).multiplyScalar(0.72);for(const sign of [-1,1]){const x=p.x+side.x*sign,z=p.z+side.z*sign;vertices.push(x,groundHeight(x,z)+0.57,z);}if(i<90){const a=i*2;indices.push(a,a+2,a+1,a+1,a+2,a+3);}});
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));g.setIndex(indices);g.computeVertexNormals();
+    const path=addMesh(g,material(0xe4cc9e),0,0,0);path.castShadow=false;path.material.side=THREE.DoubleSide;
   }
 }
 
 function buildRiver() {
-  const riverMaterial = new THREE.MeshPhysicalMaterial({
-    color: 0x4bb9c9,
-    roughness: 0.18,
-    transparent: true,
-    opacity: 0.88,
-  });
-  const river = new THREE.Group();
-  for (let z = -6; z <= 10; z += 1.5) {
-    const x = -11 + Math.sin(z * 0.42) * 1.25;
-    const segment = addMesh(new THREE.CircleGeometry(1.55, 18), riverMaterial, x, groundHeight(x, z) + 0.57, z, river);
-    segment.rotation.x = -Math.PI / 2;
-    segment.castShadow = false;
+  const vertices=[], indices=[];
+  for(let i=0;i<=100;i++) {
+    const z=-7+i*0.18, x=-11+Math.sin(z*0.42)*1.25;
+    const width=1.5*Math.sqrt(Math.max(0,Math.min(1,i/9,(100-i)/9)));
+    for(const side of [-1,1]) {
+      const px=x+side*width;
+      vertices.push(px,terrainHeight(px,z)+0.59,z);
+    }
+    if(i<100) {const a=i*2;indices.push(a,a+1,a+2,a+1,a+3,a+2);}
   }
-  scene.add(river);
+  const geometry=new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+  geometry.setIndex(indices);geometry.computeVertexNormals();
+  const river=addMesh(geometry,new THREE.MeshStandardMaterial({color:0x78c5c5,roughness:0.3,side:THREE.DoubleSide}),0,0,0);
+  river.castShadow=false;
+  [-5,1].forEach(z=>{
+    const x=-11+Math.sin(z*0.42)*1.25, y=terrainHeight(x,z)+0.67;
+    const wood=material(0xb99467),rail=material(0x8c6d4f);
+    for(let i=0;i<11;i++) addMesh(new THREE.BoxGeometry(0.34,0.13,2),wood,x+(i-5)*0.34,y,z);
+    for(const side of [-1,1]) {
+      addMesh(new THREE.BoxGeometry(3.9,0.1,0.1),rail,x,y+0.66,z+side*0.95);
+      for(const offset of [-1.6,0,1.6]) addMesh(new THREE.CylinderGeometry(0.065,0.08,0.85,8),rail,x+offset,y+0.32,z+side*0.95);
+    }
+  });
 }
 
 function createTree(x, z, kind = "round", scale = 1) {
   const y = groundHeight(x, z) + 0.55;
   const tree = new THREE.Group();
-  const trunk = addMesh(new THREE.CylinderGeometry(0.16 * scale, 0.24 * scale, 1.6 * scale, 6), material(0x835331), 0, 0.8 * scale, 0, tree);
-  trunk.castShadow = true;
-
-  if (kind === "palm") {
-    trunk.rotation.z = 0.08;
-    for (let index = 0; index < 6; index += 1) {
-      const leaf = addMesh(new THREE.ConeGeometry(0.35 * scale, 1.7 * scale, 5), material(0x2d895b), 0, 1.8 * scale, 0, tree);
-      leaf.rotation.z = Math.PI / 2.7;
-      leaf.rotation.y = (index / 6) * Math.PI * 2;
-      leaf.position.x = Math.cos(leaf.rotation.y) * 0.45 * scale;
-      leaf.position.z = Math.sin(leaf.rotation.y) * 0.45 * scale;
+  if (kind === 'palm') {
+    const palm=createPalmTree();palm.scale.setScalar(scale);tree.add(palm);
+  } else if(kind === 'pine') {
+    addMesh(new THREE.CylinderGeometry(0.13*scale,0.22*scale,1.6*scale,16),material(0x987652),0,0.8*scale,0,tree);
+    for(let level=0;level<3;level++) {
+      const r=(1.12-level*0.23)*scale;
+      const profile=[[0,0],[r*0.84,0],[r,0.08*scale],[r*0.92,0.21*scale],[r*0.5,0.78*scale],[r*0.18,1.28*scale],[0,1.55*scale]];
+      addMesh(new THREE.LatheGeometry(profile.map(([x,y])=>new THREE.Vector2(x,y)),24),material([0x54866a,0x639774,0x79a781][level]),0,(0.7+level*0.62)*scale,0,tree);
     }
   } else {
-    addMesh(new THREE.IcosahedronGeometry(0.85 * scale, 0), material(kind === "pine" ? 0x2f7650 : 0x3e9560), 0, 1.65 * scale, 0, tree);
-    addMesh(new THREE.IcosahedronGeometry(0.62 * scale, 0), material(kind === "pine" ? 0x397f50 : 0x58a966), 0.4 * scale, 1.95 * scale, 0, tree);
+    addMesh(new THREE.CylinderGeometry(0.16*scale,0.24*scale,1.6*scale,16),material(0x987652),0,0.8*scale,0,tree);
+    [[0,2.35,0,1.2],[-0.65,1.98,0.18,0.87],[0.65,2.14,0.08,0.88],[0,2,-0.6,0.9]].forEach(([a,b,c,r],i)=>{
+      const crown=addMesh(new THREE.SphereGeometry(r*scale,24,16),material([0x70a76c,0x64965b,0x87b675,0x6ba371][i]),a*scale,b*scale,c*scale,tree);crown.scale.y=0.9;
+    });
+    if(seededNoise(x,z)>0.5) for(const side of [-1,1]) addMesh(new THREE.SphereGeometry(0.16*scale,10,8),material(0xf0b752),side*0.62*scale,1.77*scale,0.67*scale,tree);
   }
 
   tree.position.set(x, y, z);
   scene.add(tree);
+  obstacles.push({x,z,radius:0.27*scale});
 }
 
 function createRock(x, z, color = 0x8b877c, scale = 1) {
@@ -452,7 +470,7 @@ function addEnvironmentDetails() {
     const radius = 7 + seededNoise(index, 2) * 15;
     const x = Math.cos(angle) * radius * 1.08;
     const z = Math.sin(angle) * radius * 0.9;
-    if (!isOnIsland(x, z) || Math.abs(x + 11) < 2.4) continue;
+    if (!isOnIsland(x, z) || Math.abs(x + 11) < 2.4 || Object.values(creatureSpots).some(([cx,cz])=>Math.hypot(x-cx,z-cz)<2.2) || Math.hypot(x+5,z-1)<3) continue;
     const biome = biomeAt(x, z);
     if (biome === "coast") createTree(x, z, "palm", 0.8 + seededNoise(index, 3) * 0.45);
     else if (biome === "north") createTree(x, z, "pine", 0.8 + seededNoise(index, 3) * 0.55);
@@ -462,7 +480,7 @@ function addEnvironmentDetails() {
   for (let index = 0; index < 24; index += 1) {
     const x = -20 + seededNoise(index, 8) * 40;
     const z = -18 + seededNoise(index, 9) * 36;
-    if (isOnIsland(x, z)) createRock(x, z, biomeAt(x, z) === "coast" ? 0xa79978 : 0x7a8275, 0.55 + seededNoise(index, 10));
+    if (isOnIsland(x, z) && Math.abs(x+11)>2.7 && Object.values(creatureSpots).every(([cx,cz])=>Math.hypot(x-cx,z-cz)>1.5)) createRock(x, z, biomeAt(x, z) === "coast" ? 0xa79978 : 0x7a8275, 0.55 + seededNoise(index, 10));
   }
 
   [
@@ -502,26 +520,27 @@ function createPlayer() {
     new THREE.MeshBasicMaterial({ color: 0x263b34, transparent: true, opacity: 0.24, depthWrite: false }),
   );
   shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = -0.58;
+  shadow.position.y = -0.68;
   group.add(shadow);
 
-  addMesh(new THREE.BoxGeometry(0.82, 1.05, 0.48), shirt, 0, 0.6, 0, group);
-  addMesh(new THREE.SphereGeometry(0.46, 8, 6), skin, 0, 1.48, 0, group);
-  const hairCap = addMesh(new THREE.SphereGeometry(0.48, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), hair, 0, 1.62, 0, group);
+  const body=addMesh(new THREE.SphereGeometry(0.52, 16, 12), shirt, 0, 0.53, 0, group);body.scale.set(0.9,1.05,0.68);
+  const head=addMesh(new THREE.SphereGeometry(0.58, 20, 16), skin, 0, 1.43, 0, group);head.scale.z=0.88;
+  addThaiFace(group,1.43,0xe6a36f,'smile',1.06);
+  const hairCap = addMesh(new THREE.SphereGeometry(0.59, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), hair, 0, 1.57, 0, group);
   hairCap.scale.y = 0.72;
 
   const createLimb = (x, y, limbMaterial, isLeg = false) => {
     const pivot = new THREE.Group();
     pivot.position.set(x, y, 0);
     const limb = addMesh(
-      new THREE.BoxGeometry(isLeg ? 0.28 : 0.22, isLeg ? 0.72 : 0.64, isLeg ? 0.3 : 0.22),
+      new THREE.CapsuleGeometry(isLeg ? 0.15 : 0.12,isLeg ? 0.36 : 0.3,4,10),
       limbMaterial,
       0,
       isLeg ? -0.34 : -0.28,
       0,
       pivot,
     );
-    if (isLeg) addMesh(new THREE.BoxGeometry(0.32, 0.2, 0.48), shoe, 0, -0.73, 0.08, pivot);
+    if (isLeg) {const boot=addMesh(new THREE.SphereGeometry(0.2,12,8),shoe,0,-0.66,0.08,pivot);boot.scale.set(0.85,0.65,1.25);}
     group.add(pivot);
     group.userData.limbs.push(pivot);
     return limb;
@@ -534,6 +553,12 @@ function createPlayer() {
 
   const scarf = addMesh(new THREE.BoxGeometry(0.7, 0.17, 0.58), material(0xe84e45), 0, 1.08, 0, group);
   scarf.rotation.z = 0.05;
+  const straw=material(0xe7cb8f);
+  addMesh(new THREE.CylinderGeometry(0.8,0.8,0.075,32),straw,0,1.95,0,group);
+  addMesh(new THREE.SphereGeometry(0.54,20,12,0,Math.PI*2,0,Math.PI/2),straw,0,1.96,0,group).scale.y=0.65;
+  addMesh(new THREE.CylinderGeometry(0.545,0.56,0.12,24),material(0x648b79),0,2.01,0,group);
+  addOrb(group,0xaf7756,[0,0.62,-0.4],[0.65,0.7,0.4],2);
+  [-0.22,0.22].forEach(x=>addCapsule(group,0xae7653,[x,0.8,-0.21],0.045,0.62));
   group.scale.setScalar(0.95);
   return group;
 }
@@ -553,7 +578,7 @@ function addStyledShape(parent, geometry, color, position, scale = [1, 1, 1], ro
 }
 
 function addOrb(parent, color, position, scale, detail = 1, finish = {}) {
-  return addStyledShape(parent, new THREE.IcosahedronGeometry(0.5, detail), color, position, scale, [0, 0, 0], finish);
+  return addStyledShape(parent, new THREE.SphereGeometry(0.5, detail > 1 ? 16 : 12, detail > 1 ? 12 : 8), color, position, scale, [0, 0, 0], finish);
 }
 
 function addCapsule(parent, color, position, radius, length, rotation = [0, 0, 0], finish = {}) {
@@ -571,8 +596,8 @@ function addCapsule(parent, color, position, radius, length, rotation = [0, 0, 0
 function addThaiFace(parent, y, skin, expression = "smile", scale = 1) {
   const ink = 0x2d2530;
   [-1, 1].forEach((side) => {
-    addOrb(parent, 0xffffff, [side * 0.19 * scale, y + 0.03 * scale, 0.43 * scale], [0.13 * scale, 0.1 * scale, 0.055 * scale], 2);
-    addOrb(parent, ink, [side * 0.19 * scale, y + 0.02 * scale, 0.48 * scale], [0.066 * scale, 0.072 * scale, 0.035 * scale], 2, { roughness: 0.34 });
+    addOrb(parent, 0xffffff, [side * 0.19 * scale, y + 0.03 * scale, 0.46 * scale], [0.16 * scale, 0.19 * scale, 0.065 * scale], 2);
+    addOrb(parent, ink, [side * 0.19 * scale, y + 0.02 * scale, 0.495 * scale], [0.11 * scale, 0.15 * scale, 0.045 * scale], 2, { roughness: 0.34 });
     addOrb(parent, 0xffffff, [side * 0.17 * scale, y + 0.052 * scale, 0.505 * scale], [0.018 * scale, 0.022 * scale, 0.014 * scale], 1, { emissive: 0xffffff, emissiveIntensity: 0.15 });
     const eyebrow = addStyledShape(
       parent,
@@ -593,91 +618,6 @@ function addThaiFace(parent, y, skin, expression = "smile", scale = 1) {
     2,
   );
   [-1, 1].forEach((side) => addOrb(parent, 0xef8b78, [side * 0.34 * scale, y - 0.12 * scale, 0.415 * scale], [0.09 * scale, 0.045 * scale, 0.025 * scale], 1));
-}
-
-function addThaiCrown(parent, y, color = 0xf2c84b, scale = 1) {
-  addStyledShape(parent, new THREE.TorusGeometry(0.34 * scale, 0.07 * scale, 6, 18), color, [0, y, 0], [1, 1, 1], [Math.PI / 2, 0, 0], { metalness: 0.28, roughness: 0.35 });
-  addStyledShape(parent, new THREE.CylinderGeometry(0.27 * scale, 0.35 * scale, 0.22 * scale, 10), color, [0, y + 0.1 * scale, 0], [1, 1, 1], [0, 0, 0], { metalness: 0.25, roughness: 0.38 });
-  [-2, -1, 0, 1, 2].forEach((index) => {
-    const height = (index === 0 ? 0.62 : Math.abs(index) === 1 ? 0.45 : 0.33) * scale;
-    addStyledShape(
-      parent,
-      new THREE.ConeGeometry(0.085 * scale, height, 7),
-      index === 0 ? 0xffd95c : color,
-      [index * 0.13 * scale, y + 0.18 * scale + height / 2, 0],
-      [1, 1, 1],
-      [0, 0, index * -0.075],
-      { metalness: 0.25, roughness: 0.36 },
-    );
-  });
-  addOrb(parent, 0xd94b45, [0, y + 0.12 * scale, 0.34 * scale], [0.07 * scale, 0.08 * scale, 0.035 * scale], 1, { roughness: 0.3 });
-}
-
-function createStyledHumanoid(options = {}) {
-  const group = new THREE.Group();
-  const skin = options.skin || 0xd99868;
-  const outfit = options.outfit || 0x2e9b87;
-  const trim = options.trim || 0xf2c84b;
-  const hair = options.hair || 0x35231e;
-  const legColor = options.legColor || 0x70452f;
-  const shoeColor = options.shoeColor || 0x3a2930;
-
-  addStyledShape(group, new THREE.CylinderGeometry(0.32, 0.4, 0.62, 10), outfit, [0, 0.67, 0], [1, 1, 1]);
-  if (options.robe !== false) {
-    addStyledShape(group, new THREE.CylinderGeometry(0.34, 0.5, 0.68, 10), outfit, [0, 0.24, 0], [1, 1, 1]);
-    addStyledShape(group, new THREE.CylinderGeometry(0.35, 0.46, 0.08, 10), trim, [0, -0.07, 0], [1, 1, 1], [0, 0, 0], { metalness: 0.15, roughness: 0.52 });
-    addStyledShape(group, new THREE.BoxGeometry(0.18, 0.55, 0.05), trim, [0.03, 0.24, 0.37], [1, 1, 1], [0, 0, -0.08]);
-  }
-  addStyledShape(group, new THREE.TorusGeometry(0.34, 0.055, 6, 18), trim, [0, 0.84, 0], [1, 1, 1], [Math.PI / 2, 0, 0], { metalness: 0.2, roughness: 0.4 });
-  addOrb(group, trim, [0, 0.83, 0.37], [0.11, 0.12, 0.055], 1, { metalness: 0.2, roughness: 0.4 });
-
-  [-1, 1].forEach((side) => {
-    addCapsule(group, outfit, [side * 0.49, 0.65, 0], 0.13, 0.38, [0, 0, side * -0.16]);
-    addOrb(group, skin, [side * 0.535, 0.36, 0.015], [0.22, 0.22, 0.2], 2);
-    addCapsule(group, legColor, [side * 0.2, -0.2, 0], 0.14, 0.3);
-    addOrb(group, shoeColor, [side * 0.2, -0.5, 0.1], [0.31, 0.16, 0.44], 1);
-  });
-
-  addOrb(group, skin, [0, 1.49, 0], [1.12, 1.08, 1], 2);
-  addThaiFace(group, 1.5, skin, options.expression);
-
-  if (!options.bald) {
-    addOrb(group, hair, [0, 1.7, -0.06], [1.14, 0.72, 0.93], 2);
-    [-0.32, -0.12, 0.1, 0.31].forEach((x, index) => {
-      addOrb(group, hair, [x, 1.76 - Math.abs(index - 1.5) * 0.025, 0.25], [0.32, 0.23, 0.22], 1);
-    });
-    if (options.longHair) addOrb(group, hair, [0, 1.34, -0.37], [0.88, 0.95, 0.35], 2);
-  }
-
-  if (options.sash) {
-    addStyledShape(group, new THREE.BoxGeometry(0.15, 1.02, 0.08), trim, [-0.02, 0.56, 0.37], [1, 1, 1], [0, 0, -0.55], { metalness: 0.16, roughness: 0.46 });
-  }
-  if (options.crown) addThaiCrown(group, 1.91, options.crownColor || trim);
-  return group;
-}
-
-function addTrident(parent, x = 0.7) {
-  addStyledShape(parent, new THREE.CylinderGeometry(0.035, 0.05, 2.18, 8), 0xb4772d, [x, 0.68, 0], [1, 1, 1]);
-  [-0.18, 0, 0.18].forEach((offset) => {
-    addStyledShape(parent, new THREE.ConeGeometry(0.075, offset === 0 ? 0.46 : 0.34, 7), 0xf2c84b, [x + offset, 1.88 - Math.abs(offset), 0], [1, 1, 1], [0, 0, offset * -1.8], { metalness: 0.25, roughness: 0.38 });
-  });
-  addStyledShape(parent, new THREE.CylinderGeometry(0.035, 0.035, 0.42, 7), 0xf2c84b, [x, 1.65, 0], [1, 1, 1], [0, 0, Math.PI / 2], { metalness: 0.25, roughness: 0.38 });
-}
-
-function addManoraWings(parent) {
-  [-1, 1].forEach((side) => {
-    for (let index = 0; index < 5; index += 1) {
-      const feather = addOrb(
-        parent,
-        index % 2 ? 0x2e9b87 : 0xf2c84b,
-        [side * (0.58 + index * 0.16), 0.78 - index * 0.06, -0.22],
-        [0.22, 0.72 - index * 0.055, 0.12],
-        1,
-        { metalness: index % 2 ? 0 : 0.14, roughness: 0.55 },
-      );
-      feather.rotation.z = side * (0.52 + index * 0.1);
-    }
-  });
 }
 
 function addBlock(parent, size, color, position, rotation = [0, 0, 0]) {
@@ -874,218 +814,8 @@ function createBoxyCharacterModel(creature) {
   return model;
 }
 
-function createMacchanuModel() {
-  const group = createStyledHumanoid({
-    skin: 0xe6b28a,
-    outfit: 0x2e9b87,
-    trim: 0xf2c84b,
-    crown: true,
-    hair: 0xfff8e8,
-    sash: true,
-  });
-  [-1, 1].forEach((side) => addOrb(group, 0xe6b28a, [side * 0.48, 1.55, 0], [0.32, 0.38, 0.18], 1));
-  addOrb(group, 0xf5d2ae, [0, 1.31, 0.44], [0.38, 0.2, 0.12], 2);
-  addStyledShape(group, new THREE.CylinderGeometry(0.18, 0.34, 0.65, 8), 0x39a9a6, [0, -0.35, -0.06], [1, 1, 1], [0, 0, Math.PI]);
-  [-1, 1].forEach((side) => {
-    const fin = addOrb(group, 0xef8b78, [side * 0.22, -0.7, -0.05], [0.42, 0.2, 0.1], 1);
-    fin.rotation.z = side * 0.5;
-  });
-  const tailCurve = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0, 0.25, -0.32),
-    new THREE.Vector3(-0.42, 0.4, -0.58),
-    new THREE.Vector3(-0.58, 0.76, -0.35),
-  ]);
-  addStyledShape(group, new THREE.TubeGeometry(tailCurve, 12, 0.06, 6, false), 0xe6b28a, [0, 0, 0]);
-  addTrident(group);
-  return group;
-}
-
-function createChalawanModel() {
-  const group = new THREE.Group();
-  const green = 0x397e57;
-  const lightGreen = 0x67aa70;
-  const scaleGreen = 0x275f43;
-  const belly = 0xd8c77c;
-  const ink = 0x30242b;
-
-  // A low, armored body with a distinct neck and head instead of one bill-like blob.
-  addOrb(group, green, [0, 0.5, -0.05], [1.12, 0.76, 1.52], 2);
-  addOrb(group, green, [0, 0.69, 1.03], [1.08, 0.78, 0.92], 2);
-
-  // Long two-part crocodile jaw, recessed mouth, nostrils, and an upturned snout tip.
-  addOrb(group, ink, [0, 0.52, 1.88], [1.16, 0.16, 0.92], 2);
-  addOrb(group, lightGreen, [0, 0.66, 1.9], [1.2, 0.32, 0.98], 2);
-  addOrb(group, belly, [0, 0.42, 1.88], [1.12, 0.18, 0.9], 2);
-  addOrb(group, lightGreen, [0, 0.64, 2.26], [0.98, 0.28, 0.36], 2);
-
-  [-1, 1].forEach((side) => {
-    addOrb(group, green, [side * 0.35, 0.96, 1.28], [0.38, 0.34, 0.34], 2);
-    addOrb(group, 0xffffff, [side * 0.35, 0.98, 1.48], [0.2, 0.19, 0.1], 2);
-    addOrb(group, ink, [side * 0.35, 0.97, 1.57], [0.09, 0.1, 0.045], 2, { roughness: 0.3 });
-    addOrb(group, 0xffffff, [side * 0.32, 1.01, 1.61], [0.025, 0.03, 0.018], 1, { emissive: 0xffffff, emissiveIntensity: 0.15 });
-    addOrb(group, ink, [side * 0.28, 0.77, 2.48], [0.085, 0.055, 0.035], 2);
-
-    [-0.42, 0.42].forEach((legZ) => {
-      addCapsule(group, green, [side * 0.62, 0.2, legZ], 0.18, 0.34, [Math.PI / 2, 0, side * -0.1]);
-      addOrb(group, lightGreen, [side * 0.72, 0.08, legZ + 0.22], [0.42, 0.16, 0.48], 1);
-      [-0.11, 0, 0.11].forEach((toe) => {
-        addStyledShape(group, new THREE.ConeGeometry(0.035, 0.13, 5), 0xffefcf, [side * 0.72 + toe, 0.08, legZ + 0.47], [1, 1, 1], [Math.PI / 2, 0, 0]);
-      });
-    });
-  });
-
-  [-0.42, -0.14, 0.14, 0.42].forEach((x, index) => {
-    addStyledShape(group, new THREE.ConeGeometry(0.045, index % 2 ? 0.2 : 0.16, 5), 0xfff3dc, [x, 0.5, 2.25], [1, 1, 1], [Math.PI, 0, 0]);
-  });
-
-  // Overlapping curved tube sections create a thick-to-thin, upward-curling tail.
-  const tailBase = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0, 0.52, -0.72),
-    new THREE.Vector3(-0.08, 0.48, -1.18),
-    new THREE.Vector3(-0.3, 0.46, -1.58),
-  ]);
-  const tailMiddle = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-0.3, 0.46, -1.5),
-    new THREE.Vector3(-0.62, 0.48, -1.92),
-    new THREE.Vector3(-0.9, 0.61, -2.25),
-  ]);
-  const tailTip = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-0.88, 0.6, -2.2),
-    new THREE.Vector3(-1.02, 0.82, -2.48),
-    new THREE.Vector3(-0.92, 1.04, -2.56),
-  ]);
-  addStyledShape(group, new THREE.TubeGeometry(tailBase, 16, 0.36, 8, false), green, [0, 0, 0]);
-  addStyledShape(group, new THREE.TubeGeometry(tailMiddle, 14, 0.26, 8, false), green, [0, 0, 0]);
-  addStyledShape(group, new THREE.TubeGeometry(tailTip, 12, 0.14, 7, false), lightGreen, [0, 0, 0]);
-
-  [-0.58, -0.18, 0.22, 0.58].forEach((z, index) => {
-    addStyledShape(group, new THREE.ConeGeometry(0.12 - index * 0.01, 0.32 - index * 0.025, 6), scaleGreen, [0, 1.08, z], [1, 1, 1]);
-  });
-  [-1.1, -1.48, -1.84].forEach((z, index) => {
-    addStyledShape(group, new THREE.ConeGeometry(0.1 - index * 0.018, 0.26 - index * 0.035, 6), scaleGreen, [-0.08 - index * 0.22, 0.8 - index * 0.04, z], [1, 1, 1]);
-  });
-
-  [0.04, 0.35, 0.66].forEach((z) => addOrb(group, belly, [0, 0.2, z], [0.72, 0.08, 0.26], 1));
-  addThaiCrown(group, 1.13, 0xf2c84b, 0.82);
-  return group;
-}
-
-function createPhraAphaiModel() {
-  const group = createStyledHumanoid({ outfit: 0x4a84b5, trim: 0xf2c84b, crown: true, sash: true });
-  addStyledShape(group, new THREE.CylinderGeometry(0.055, 0.055, 1.22, 10), 0xd89a35, [0, 0.98, 0.49], [1, 1, 1], [0, 0, Math.PI / 2], { metalness: 0.18, roughness: 0.38 });
-  [-0.34, -0.12, 0.12, 0.34].forEach((x) => {
-    addOrb(group, 0x30242b, [x, 0.98, 0.545], [0.025, 0.025, 0.016], 1);
-  });
-  return group;
-}
-
-function createSeaOgreModel() {
-  const group = createStyledHumanoid({
-    skin: 0x67aa70,
-    outfit: 0x8063a7,
-    trim: 0xf2c84b,
-    crown: true,
-    longHair: true,
-    hair: 0x212039,
-    expression: "fierce",
-  });
-  [-1, 1].forEach((side) => {
-    addStyledShape(group, new THREE.ConeGeometry(0.055, 0.25, 7), 0xfff8e8, [side * 0.13, 1.23, 0.48], [1, 1, 1], [Math.PI, 0, side * 0.18]);
-    const claw = addOrb(group, 0xef8b78, [side * 0.58, 0.66, 0.08], [0.3, 0.38, 0.14], 1);
-    claw.rotation.z = side * 0.38;
-  });
-  addOrb(group, 0x8e70b8, [0, 2.18, -0.02], [0.56, 0.28, 0.42], 1);
-  return group;
-}
-
-function createPhraLoModel() {
-  const group = createStyledHumanoid({ outfit: 0xc94d43, trim: 0xf2c84b, crown: true, sash: true });
-  for (let index = -2; index <= 2; index += 1) {
-    const feather = addOrb(group, index % 2 ? 0x4a84b5 : 0x2e9b87, [index * 0.19, 1.07 + Math.abs(index) * 0.04, -0.41], [0.22, 0.78 - Math.abs(index) * 0.06, 0.11], 1);
-    feather.rotation.z = index * -0.15;
-    addOrb(group, 0xf2c84b, [index * 0.19, 1.19, -0.49], [0.07, 0.09, 0.04], 1, { metalness: 0.2 });
-  }
-  return group;
-}
-
-function createTwinsModel() {
-  const group = new THREE.Group();
-  const first = createStyledHumanoid({ outfit: 0xe78391, trim: 0xf2c84b, crown: true, longHair: true, sash: true });
-  const second = createStyledHumanoid({ outfit: 0x8063a7, trim: 0xf2c84b, crown: true, longHair: true, sash: true });
-  first.position.x = -0.58;
-  second.position.x = 0.58;
-  first.scale.setScalar(0.76);
-  second.scale.setScalar(0.76);
-  group.add(first, second);
-  addOrb(group, 0xef8b78, [0, 0.78, 0.43], [0.18, 0.18, 0.08], 1);
-  for (let index = 0; index < 5; index += 1) {
-    const angle = (index / 5) * Math.PI * 2;
-    addOrb(group, 0xffd2da, [Math.cos(angle) * 0.16, 0.78 + Math.sin(angle) * 0.16, 0.45], [0.1, 0.1, 0.045], 1);
-  }
-  return group;
-}
-
-function createManoraModel() {
-  const group = createStyledHumanoid({
-    outfit: 0xf2c84b,
-    trim: 0x2e9b87,
-    crown: true,
-    longHair: true,
-    sash: true,
-    legColor: 0xc89224,
-  });
-  addManoraWings(group);
-  for (let index = -2; index <= 2; index += 1) {
-    const tailFeather = addOrb(group, index % 2 ? 0xf2c84b : 0x2e9b87, [index * 0.15, -0.27, -0.34], [0.18, 0.68 - Math.abs(index) * 0.07, 0.1], 1);
-    tailFeather.rotation.z = index * -0.17;
-  }
-  return group;
-}
-
-function createSuthonModel() {
-  const group = createStyledHumanoid({ outfit: 0x3f7a9e, trim: 0xf2c84b, crown: true, sash: true });
-  const bow = addStyledShape(group, new THREE.TorusGeometry(0.5, 0.035, 6, 20, Math.PI * 1.45), 0x75452e, [0.66, 0.72, 0], [1, 1.3, 1], [0, 0, -0.72]);
-  bow.material.roughness = 0.6;
-  addStyledShape(group, new THREE.CylinderGeometry(0.012, 0.012, 1.15, 5), 0xfff8e8, [0.67, 0.72, 0], [1, 1, 1], [0, 0, -0.2]);
-  addStyledShape(group, new THREE.CylinderGeometry(0.025, 0.025, 1.08, 6), 0x75452e, [0.64, 0.72, 0.04], [1, 1, 1], [0, 0, -0.42]);
-  addStyledShape(group, new THREE.ConeGeometry(0.055, 0.2, 6), 0xf2c84b, [0.87, 1.2, 0.04], [1, 1, 1], [0, 0, -0.42]);
-  return group;
-}
-
-function createLuangPuThuadModel() {
-  const group = createStyledHumanoid({
-    outfit: 0xd9822b,
-    trim: 0xf2c84b,
-    bald: true,
-    robe: true,
-    legColor: 0x8c4d24,
-    shoeColor: 0x8c4d24,
-  });
-  addOrb(group, 0xd99868, [0, 1.68, 0], [1.07, 0.78, 0.94], 2);
-  for (let index = 0; index < 9; index += 1) {
-    const angle = -0.25 + index * 0.42;
-    addOrb(group, 0x75452e, [Math.cos(angle) * 0.34, 0.84 + Math.sin(angle) * 0.24, 0.34], [0.08, 0.08, 0.07], 1);
-  }
-  addStyledShape(group, new THREE.CylinderGeometry(0.035, 0.055, 1.65, 8), 0x75452e, [0.65, 0.28, 0], [1, 1, 1]);
-  return group;
-}
-
 function createRoundedCharacterModel(creature) {
-  const factories = {
-    macchanu: createMacchanuModel,
-    chalawan: createChalawanModel,
-    "phra-aphai-mani": createPhraAphaiModel,
-    "nang-phisua-samut": createSeaOgreModel,
-    "phra-lo": createPhraLoModel,
-    "phra-phuean-phaeng": createTwinsModel,
-    manora: createManoraModel,
-    suthon: createSuthonModel,
-    "luang-pu-thuad": createLuangPuThuadModel,
-  };
-  const model = (factories[creature.id] || createStyledHumanoid)();
-  model.name = `${creature.name_en} stylised folklore character`;
-  model.userData.assetSource = "Thai chibi low-poly experiment";
-  return model;
+  return createFolkloreCharacter(creature);
 }
 
 async function createCharacterModel(creature) {
@@ -1133,13 +863,16 @@ async function toggleCharacterStyle() {
     const replacements = await Promise.all(state.sprites.map(async (currentModel) => {
       const creature = currentModel.userData.creature;
       const model = await createCharacterModelForStyle(creature, nextStyle);
+      const footY = new THREE.Box3().setFromObject(model).min.y;
+      const baseY = creature.id === "nang-phisua-samut" && !CAST_PREVIEW ? 0.35 : groundHeight(currentModel.position.x,currentModel.position.z)+0.58-footY*currentModel.userData.baseScale;
       model.position.copy(currentModel.position);
+      model.position.y = baseY;
       model.rotation.copy(currentModel.rotation);
       model.scale.copy(currentModel.scale);
       model.userData.creature = creature;
-      model.userData.baseY = currentModel.userData.baseY;
+      model.userData.baseY = baseY;
       model.userData.baseScale = currentModel.userData.baseScale;
-      model.userData.headingOffset = creature.id === "chalawan" && nextStyle === "rounded" ? -0.38 : 0;
+      model.userData.headingOffset = 0;
       scene.remove(currentModel);
       disposeCharacterModel(currentModel);
       scene.add(model);
@@ -1170,14 +903,15 @@ async function addCreatureModels() {
 
   loadedCharacters.forEach(({ creature, model }) => {
     const [x, z] = creatureSpots[creature.id] || [0, 0];
-    const baseY = creature.id === "nang-phisua-samut" ? 0.35 : groundHeight(x, z) + 0.65;
     const baseScale = creature.id === "nang-phisua-samut" ? 1.65 : creature.id === "chalawan" ? 1.25 : 1.1;
+    const footY = new THREE.Box3().setFromObject(model).min.y;
+    const baseY = creature.id === "nang-phisua-samut" && !CAST_PREVIEW ? 0.35 : groundHeight(x,z)+0.58-footY*baseScale;
     model.position.set(x, baseY, z);
     model.scale.setScalar(baseScale);
     model.userData.creature = creature;
     model.userData.baseY = baseY;
     model.userData.baseScale = baseScale;
-    model.userData.headingOffset = creature.id === "chalawan" && state.characterStyle === "rounded" ? -0.38 : 0;
+    model.userData.headingOffset = 0;
     scene.add(model);
     state.sprites.push(model);
 
@@ -1192,10 +926,10 @@ async function addCreatureModels() {
       }),
     );
     marker.rotation.x = -Math.PI / 2;
-    marker.position.set(x, creature.id === "nang-phisua-samut" ? 0.14 : groundHeight(x, z) + 0.62, z);
+    marker.position.set(x, creature.id === "nang-phisua-samut" && !CAST_PREVIEW ? 0.14 : groundHeight(x, z) + 0.62, z);
     scene.add(marker);
 
-    if (creature.id === "nang-phisua-samut") {
+    if (creature.id === "nang-phisua-samut" && !CAST_PREVIEW) {
       [1.45, 2.15, 2.85].forEach((radius, index) => {
         const ripple = new THREE.Mesh(
           new THREE.RingGeometry(radius, radius + 0.08, 36),
@@ -1217,7 +951,7 @@ async function addCreatureModels() {
 
 function setCameraSize() {
   const aspect = window.innerWidth / window.innerHeight;
-  const viewHeight = aspect < 0.8 ? 22 : aspect < 1.35 ? 18 : 16;
+  const viewHeight = aspect < 0.8 ? 24 : aspect < 1.35 ? 22 : 21;
   camera.left = (-viewHeight * aspect) / 2;
   camera.right = (viewHeight * aspect) / 2;
   camera.top = viewHeight / 2;
@@ -1241,21 +975,20 @@ function movementVector() {
 }
 
 function updatePlayer(delta, elapsed) {
-  if (ui.dialog.open || ui.helpDialog.open) return;
+  if (ui.dialog.open || ui.helpDialog.open || islandLife?.isPaused()) return;
   const direction = movementVector();
   const moving = direction.lengthSq() > 0;
 
   if (moving) {
-    const nextX = player.position.x + direction.x * MOVE_SPEED * delta;
-    const nextZ = player.position.z + direction.z * MOVE_SPEED * delta;
-    if (isWalkable(nextX, nextZ)) {
-      player.position.x = nextX;
-      player.position.z = nextZ;
-    }
+    const speed = MOVE_SPEED * (state.keys.has('shift') ? 1.55 : 1);
+    const nextX = player.position.x + direction.x * speed * delta;
+    const nextZ = player.position.z + direction.z * speed * delta;
+    if (isWalkable(nextX, player.position.z)) player.position.x = nextX;
+    if (isWalkable(player.position.x, nextZ)) player.position.z = nextZ;
     player.rotation.y = Math.atan2(direction.x, direction.z);
   }
 
-  const groundedY = groundHeight(player.position.x, player.position.z) + 0.65;
+  const groundedY = groundHeight(player.position.x, player.position.z) + 1.22;
   const bob = moving ? Math.abs(Math.sin(elapsed * 10)) * 0.08 : 0;
   player.position.y = THREE.MathUtils.lerp(player.position.y, groundedY + bob, Math.min(1, delta * 12));
 
@@ -1268,20 +1001,18 @@ function updatePlayer(delta, elapsed) {
 }
 
 function updateCamera(delta) {
-  const target = new THREE.Vector3(player.position.x, player.position.y + 0.4, player.position.z);
-  const desired = target.clone().add(new THREE.Vector3(17, 22, 17));
+  const target = CAST_PREVIEW ? new THREE.Vector3(0,1.5,0) : new THREE.Vector3(player.position.x, player.position.y + 0.4, player.position.z);
+  const desired = target.clone().add(CAST_PREVIEW ? new THREE.Vector3(0,24,24) : new THREE.Vector3(17, 19, 17));
   camera.position.lerp(desired, 1 - Math.pow(0.001, delta));
   camera.lookAt(target);
 }
 
 function updateCreatures(elapsed) {
   state.sprites.forEach((model, index) => {
-    model.position.y = model.userData.baseY + Math.sin(elapsed * 1.8 + index) * 0.06;
-    const distance = model.position.distanceTo(player.position);
-    const scalePulse = distance < MEET_DISTANCE ? 1 + Math.sin(elapsed * 5) * 0.025 : 1;
-    const scale = model.userData.baseScale * scalePulse;
-    model.scale.setScalar(scale);
-    model.rotation.y = Math.atan2(player.position.x - model.position.x, player.position.z - model.position.z)
+    model.position.y = model.userData.baseY + Math.sin(elapsed * 1.8 + index) * 0.025;
+    if (state.characterStyle === "rounded") animateFolkloreCharacter(model,elapsed,index);
+    model.scale.setScalar(model.userData.baseScale);
+    model.rotation.y = CAST_PREVIEW ? 0 : Math.atan2(player.position.x - model.position.x, player.position.z - model.position.z)
       + model.userData.headingOffset;
   });
 }
@@ -1299,20 +1030,22 @@ function findNearbyCreature() {
     }
   });
 
+  const contacts = state.sprites.map(sprite => ({
+    id: sprite.userData.creature.id,
+    distance: Math.hypot(sprite.position.x-player.position.x,sprite.position.z-player.position.z),
+    radius: sprite.userData.creature.id === 'nang-phisua-samut' ? 2.4 : sprite.userData.creature.id === 'chalawan' ? 2.1 : 1.65,
+  })).sort((a,b)=>a.distance-b.distance);
+  const entered = encounterGate.update(contacts, !!document.querySelector('dialog[open]'));
+  if (entered.length) openLegend(state.creatures.find(c=>c.id===entered[0]));
   state.nearby = nearestDistance < MEET_DISTANCE ? nearest : null;
   ui.meet.hidden = !state.nearby;
   if (state.nearby) {
     ui.nearbyName.textContent = state.nearby.name_en;
-    ui.quest.textContent = `${state.nearby.name_en} is nearby. Go say hello!`;
-    if (state.lastAutoMeet !== state.nearby.id && nearestDistance < 2.5) {
-      state.lastAutoMeet = state.nearby.id;
-      openLegend(state.nearby);
-    }
+    ui.quest.textContent = `${state.nearby.name_en} is nearby. Walk up to say hello!`;
   } else {
-    state.lastAutoMeet = null;
     ui.quest.textContent = state.found.size === state.creatures.length
       ? "Field guide complete. Thailand's legends remember you!"
-      : "Follow the lanterns and meet a local legend.";
+      : "Gather little wonders. Share a gift. Make a friend.";
   }
 }
 
@@ -1331,15 +1064,17 @@ function updateRegion() {
     ui.region.textContent = nearest.name;
     ui.regionKicker.textContent = "Now exploring";
     ui.region.parentElement.animate(
-      [{ transform: "translateX(-50%) translateY(-8px)", opacity: 0 }, { transform: "translateX(-50%) translateY(0)", opacity: 1 }],
+      [{ transform: "translateY(-8px)", opacity: 0 }, { transform: "translateY(0)", opacity: 1 }],
       { duration: 420, easing: "ease-out" },
     );
   }
 }
 
 function openLegend(creature) {
-  if (!creature || ui.helpDialog.open) return;
+  if (!creature || ui.helpDialog.open || ui.dialog.open || islandLife?.isPaused()) return;
+  const first = !state.found.has(creature.id);
   state.found.add(creature.id);
+  state.keys.clear(); state.touch.clear();
   ui.found.textContent = state.found.size;
 
   const stats = [
@@ -1356,7 +1091,7 @@ function openLegend(creature) {
         <img class="legend-image" src="${creature.image}" alt="${creature.name_en}">
       </div>
       <div>
-        <span class="legend-number">MY-${creature.number} · New encounter</span>
+        <span class="legend-number">MY-${creature.number} · ${first ? 'New encounter' : 'Welcome back'}</span>
         <h2>${creature.name_en}</h2>
         <p class="legend-thai">${creature.name_th}</p>
         <div class="legend-tags">
@@ -1395,11 +1130,12 @@ function openLegend(creature) {
     </section>
   `;
 
+  islandLife.encounter(creature, first);
   if (!ui.dialog.open) ui.dialog.showModal();
 }
 
 function resetPlayer() {
-  player.position.set(-5, groundHeight(-5, 1) + 0.65, 1);
+  player.position.set(-5, groundHeight(-5, 1) + 1.22, 1);
   state.keys.clear();
   state.touch.clear();
 }
@@ -1552,14 +1288,14 @@ function bindControls() {
       event.preventDefault();
     }
     state.keys.add(key);
-    if (key === "e" && state.nearby) openLegend(state.nearby);
-    if (key === "r" && !ui.dialog.open && !ui.helpDialog.open) resetPlayer();
-    if (key === "escape" && ui.dialog.open) ui.dialog.close();
-    if (key === "escape" && ui.helpDialog.open) ui.helpDialog.close();
+    if (key === "e" && !event.repeat && state.nearby) openLegend(state.nearby);
+    if (key === "r" && !ui.dialog.open && !ui.helpDialog.open && !islandLife?.isPaused()) resetPlayer();
+    if (key === "escape") document.querySelector("dialog[open]")?.close();
   });
 
   window.addEventListener("keyup", (event) => state.keys.delete(event.key.toLowerCase()));
-  window.addEventListener("blur", () => state.keys.clear());
+  window.addEventListener("blur", () => { state.keys.clear(); state.touch.clear(); });
+  document.addEventListener('visibilitychange',()=>{state.keys.clear();state.touch.clear();});
   window.addEventListener("resize", setCameraSize);
 
   document.querySelectorAll("[data-move]").forEach((button) => {
@@ -1604,6 +1340,7 @@ function animate() {
   updatePlayer(delta, elapsed);
   updateCamera(delta);
   updateCreatures(elapsed);
+  islandLife.update(elapsed);
   findNearbyCreature();
   updateRegion();
   renderer.render(scene, camera);
@@ -1611,6 +1348,7 @@ function animate() {
 }
 
 async function start() {
+  document.body.classList.toggle("cast-preview", CAST_PREVIEW);
   try {
     const response = await fetch(DATA_URL);
     if (!response.ok) throw new Error(`Could not load ${DATA_URL}`);
