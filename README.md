@@ -24,12 +24,12 @@ legendary characters from across Thailand.
 - Play as a rounded explorer with a straw hat, backpack, and animated limbs.
 - Walk over mangoes, lotus flowers, and shells to collect them automatically.
   F and the Collect button also work from nearby. Items return after two minutes.
-  Give each legend their requested gift to build nine friendships and earn the
+  Give each legend their requested gift to build twelve friendships and earn the
   Island Friend journal keepsake.
 - Open the pocket journal with J to inspect inventory and friendships. Discoveries,
   gifts, inventory, and harvest timers save automatically in this browser.
 - Use the live minimap to locate legends and keep track of your position.
-- Meet nine individually designed folklore figurines with large expressive eyes,
+- Meet twelve individually designed folklore figurines with large expressive eyes,
   blinking, curved Thai crowns, embroidered outfits, and distinct silhouettes.
   Manora has animated feathered wings; Macchanu has a merfolk tail; Chalawan
   has a tapered crocodile tail; and the monk has a calm face and an alms bowl.
@@ -103,7 +103,7 @@ carries a bow and quiver, and Nang Phisua Samut has tusks and braided hair.
 
 The Characters switch swaps the cast live without clearing discoveries or
 friendships. Rounded is the default for new visitors. Add `?cast-preview` to
-`explore.html` for an unobstructed, front-facing arrangement of all nine designs.
+`explore.html` for an unobstructed, front-facing arrangement of all twelve designs.
 
 ## Publish on GitHub Pages
 
@@ -117,10 +117,29 @@ friendships. Rounded is the default for new visitors. Add `?cast-preview` to
 Run `node tests/island-progress.test.mjs` and
 `node tests/island-contact.test.mjs` from the repository root. The checks
 cover malformed saves, inventory bounds, gift prerequisites, duplicate gifts,
-save round-trips, and completing all nine friendships. For a browser check,
+save round-trips, and completing all twelve friendships. For a browser check,
 walk over the mango near the trailhead, walk into Macchanu, give the mango, and reload:
 the journal should retain the friendship and the consumed inventory.
 
 The island is an original cozy interpretation of the existing folklore world.
 Character requests are fictional game dialogue, separate from the sourced lore.
 The supplied Mini Biome World screenshot informed the cozy world direction.
+
+## Crystal and thunder update
+
+Mekhala, Ramasura (Ramasun), and Arjuna (Phra Arjun) live in the Celestial
+Realm near the symbolic Mount Meru in the northeast. Their rounded and boxy
+models use the existing cast builders, with a crystal, diamond axe, and sword
+and shield respectively. All twelve legends support discovery and gifts;
+older saves retain their existing progress.
+
+Open `preview.html` for the combined character and world review.
+Preview the new area at `explore.html?meru-preview`, or all twelve rounded
+figures at `explore.html?cast-preview`. The Field Guide has a Celestial filter.
+Mount Meru is an island-scale interpretation with a cute Fuji-inspired blue cone,
+scalloped snow cap, and a little smiling face.
+
+Lore references: [Thailand Cultural Encyclopedia](https://db.sac.or.th/thailand-cultural-encyclopedia/detail.php?id=25852)
+and [ThaiFolk's thunder legend](https://www.thaifolk.com/doc/mekkala_e.htm).
+The entries follow the Thai Ramakien episode; variants differ. Dimensions,
+stats, friendly dialogue, accessories, and the peaceful reunion are game design.

@@ -1,8 +1,8 @@
 import * as THREE from "three";
-import { createIslandLife } from './island-life.js?v=20260905-3';
-import { createContactGate } from './island-contact.js?v=20260905-3';
-import { createPalmTree } from './island-trees.js?v=20260905-3';
-import { createFolkloreCharacter, animateFolkloreCharacter } from './folklore-characters.js?v=20260905-5';
+import { createIslandLife } from './island-life.js?v=20261025-1';
+import { createContactGate } from './island-contact.js?v=20261025-1';
+import { createPalmTree } from './island-trees.js?v=20261025-1';
+import { createFolkloreCharacter, animateFolkloreCharacter } from './folklore-characters.js?v=20261025-1';
 
 const DATA_URL = "data/creatures.csv";
 const WORLD_RADIUS_X = 25;
@@ -21,6 +21,7 @@ function savedCharacterStyle() {
 }
 
 const worldCreatureSpots = {
+  mekhala: [9, -8], ramasura: [15, -6], arjuna: [6, -13],
   macchanu: [-8, -1],
   chalawan: [-14, 3],
   "phra-aphai-mani": [12, 4],
@@ -33,6 +34,7 @@ const worldCreatureSpots = {
 };
 
 const previewCreatureSpots = {
+  mekhala: [-5.5,-11], ramasura: [0,-11], arjuna: [5.5,-11],
   macchanu: [-5.5,-5.5], chalawan: [0,-5.5], 'phra-aphai-mani': [5.5,-5.5],
   'nang-phisua-samut': [-5.5,0], 'phra-lo': [0,0], 'phra-phuean-phaeng': [5.5,0],
   manora: [-5.5,5.5], suthon: [0,5.5], 'luang-pu-thuad': [5.5,5.5],
@@ -41,6 +43,7 @@ const previewCreatureSpots = {
 const creatureSpots = CAST_PREVIEW ? previewCreatureSpots : worldCreatureSpots;
 
 const regionCenters = [
+  { name: "Celestial Realm", x: 12, z: -11, radius: 10 },
   { name: "Central Thailand", x: -10, z: 1, radius: 9 },
   { name: "Eastern / Gulf Coast", x: 18, z: 7, radius: 12 },
   { name: "Northern Thailand", x: -9, z: -13, radius: 10 },
@@ -250,7 +253,7 @@ function buildWorld() {
   buildRiver();
   if (!CAST_PREVIEW) addEnvironmentDetails();
   player = createPlayer();
-  const playerStart = CAST_PREVIEW ? [-11, 9] : [-5, 1];
+  const playerStart = new URLSearchParams(location.search).has("meru-preview") ? [10,-4] : CAST_PREVIEW ? [-11, 9] : [-5, 1];
   player.position.set(playerStart[0], groundHeight(playerStart[0], playerStart[1]) + 1.22, playerStart[1]);
   scene.add(player);
   islandLife = createIslandLife({ THREE, scene, state, player, groundHeight, isOnIsland, noise: seededNoise, sunlight, hemisphere });
@@ -470,7 +473,7 @@ function addEnvironmentDetails() {
     const radius = 7 + seededNoise(index, 2) * 15;
     const x = Math.cos(angle) * radius * 1.08;
     const z = Math.sin(angle) * radius * 0.9;
-    if (!isOnIsland(x, z) || Math.abs(x + 11) < 2.4 || Object.values(creatureSpots).some(([cx,cz])=>Math.hypot(x-cx,z-cz)<2.2) || Math.hypot(x+5,z-1)<3) continue;
+    if (!isOnIsland(x, z) || Math.hypot(x-12,z+13)<6.2 || Math.abs(x + 11) < 2.4 || Object.values(creatureSpots).some(([cx,cz])=>Math.hypot(x-cx,z-cz)<2.2) || Math.hypot(x+5,z-1)<3) continue;
     const biome = biomeAt(x, z);
     if (biome === "coast") createTree(x, z, "palm", 0.8 + seededNoise(index, 3) * 0.45);
     else if (biome === "north") createTree(x, z, "pine", 0.8 + seededNoise(index, 3) * 0.55);
@@ -480,7 +483,7 @@ function addEnvironmentDetails() {
   for (let index = 0; index < 24; index += 1) {
     const x = -20 + seededNoise(index, 8) * 40;
     const z = -18 + seededNoise(index, 9) * 36;
-    if (isOnIsland(x, z) && Math.abs(x+11)>2.7 && Object.values(creatureSpots).every(([cx,cz])=>Math.hypot(x-cx,z-cz)>1.5)) createRock(x, z, biomeAt(x, z) === "coast" ? 0xa79978 : 0x7a8275, 0.55 + seededNoise(index, 10));
+    if (Math.hypot(x-12,z+13)>4.6 && isOnIsland(x, z) && Math.abs(x+11)>2.7 && Object.values(creatureSpots).every(([cx,cz])=>Math.hypot(x-cx,z-cz)>1.5)) createRock(x, z, biomeAt(x, z) === "coast" ? 0xa79978 : 0x7a8275, 0.55 + seededNoise(index, 10));
   }
 
   [
@@ -492,6 +495,7 @@ function addEnvironmentDetails() {
   createTempleComplex(-2, -17, 0.92);
   createTempleComplex(0, 15, 0.82);
   createPier();
+  createMountMeru();
 
   const trailArch = new THREE.Group();
   addMesh(new THREE.BoxGeometry(0.42, 3.1, 0.42), material(0xf0b933), -1.35, 1.55, 0, trailArch);
@@ -503,6 +507,53 @@ function addEnvironmentDetails() {
   addMesh(new THREE.ConeGeometry(0.24, 0.8, 6), material(0xf5d368), 1.35, 3.33, 0, trailArch);
   trailArch.position.set(-3, groundHeight(-3, -7) + 0.6, -7);
   scene.add(trailArch);
+}
+
+function createMountMeru() {
+  // Mount Meru reimagined with a cute Fuji-inspired silhouette, as requested.
+  const group = new THREE.Group();group.name = 'Mount Meru — cosmic mountain';
+  group.position.set(12,groundHeight(12,-13)+0.55,-13);scene.add(group);
+  const profile=[[4.15,0],[4.05,0.18],[3.65,0.7],[3.1,1.5],[2.55,2.5],[1.98,3.55],[1.4,4.65],[0.96,5.5],[0.65,5.95],[0.35,6.1],[0,6.1]];
+  addMesh(new THREE.LatheGeometry(profile.map(([r,y])=>new THREE.Vector2(r,y)),64),material(0x8cbcc9),0,0,0,group);
+  // A rounded snow cap with a gently scalloped hem, rather than a temple spire.
+  const vertices=[],indices=[],segments=64,bands=12;
+  for(let band=0;band<=bands;band++) {
+    for(let i=0;i<=segments;i++) {
+      const angle=i/segments*Math.PI*2;
+      const hem=4.12+Math.sin(angle*5)*0.19+Math.cos(angle*3)*0.12;
+      const y=hem+(6.12-hem)*band/bands;
+      let radius=0;
+      for(let j=0;j<profile.length-1;j++) if(y>=profile[j][1]&&y<=profile[j+1][1]) {
+        const t=(y-profile[j][1])/(profile[j+1][1]-profile[j][1]);
+        radius=profile[j][0]+(profile[j+1][0]-profile[j][0])*t;break;
+      }
+      radius+=band===bands?0:0.035;
+      vertices.push(Math.sin(angle)*radius,y,Math.cos(angle)*radius);
+      if(band<bands&&i<segments) {const n=band*(segments+1)+i;indices.push(n,n+1,n+segments+1,n+1,n+segments+2,n+segments+1);}
+    }
+  }
+  const snow=new THREE.BufferGeometry();snow.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));snow.setIndex(indices);snow.computeVertexNormals();
+  addMesh(snow,new THREE.MeshStandardMaterial({color:0xfff7e6,roughness:0.9,side:THREE.DoubleSide}),0,0,0,group);
+  const summit=addMesh(new THREE.SphereGeometry(1,24,16),material(0xfff7e6),0,5.98,0,group);summit.scale.set(0.62,0.2,0.62);
+  const face=new THREE.Group();face.position.set(1.92,2.55,1.92);face.rotation.y=Math.PI/4;group.add(face);
+  for(const side of [-1,1]) {
+    const eye=addMesh(new THREE.SphereGeometry(1,16,12),material(0x344b59),side*0.4,0.1,0,face);eye.scale.set(0.09,0.14,0.055);
+    const shine=addMesh(new THREE.SphereGeometry(0.027,8,8),material(0xffffff),side*0.4-0.018,0.15,0.05,face);
+    const blush=addMesh(new THREE.SphereGeometry(1,16,12),material(0xe9a8ac),side*0.65,-0.1,-0.015,face);blush.scale.set(0.16,0.075,0.035);
+  }
+  const smile=new THREE.CatmullRomCurve3([new THREE.Vector3(-0.15,-0.08,0.06),new THREE.Vector3(0,-0.17,0.09),new THREE.Vector3(0.15,-0.08,0.06)]);
+  addMesh(new THREE.TubeGeometry(smile,16,0.023,8,false),material(0x344b59),0,0,0,face);
+  face.traverse(part=>{if(part.isMesh) part.castShadow=false;});
+  obstacles.push({x:12,z:-13,radius:4.2});
+  // A readable landmark sign at the accessible southern foothill.
+  const canvas=document.createElement('canvas');canvas.width=768;canvas.height=192;
+  const ctx=canvas.getContext('2d');ctx.fillStyle='#fff1ce';ctx.fillRect(0,0,768,192);
+  ctx.strokeStyle='#b68a3f';ctx.lineWidth=12;ctx.strokeRect(6,6,756,180);
+  ctx.textAlign='center';ctx.fillStyle='#4c493c';ctx.font='bold 56px sans-serif';ctx.fillText('MOUNT MERU',384,80);
+  ctx.font='28px sans-serif';ctx.fillText('Crystal, thunder & a cosmic mountain',384,135);
+  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+  const sign=new THREE.Sprite(new THREE.SpriteMaterial({map:texture}));sign.position.set(12,groundHeight(12,-8.3)+2,-8.3);sign.scale.set(5,1.25,1);scene.add(sign);
+  [ [7,-5],[9,-6],[15,-8],[7,-11] ].forEach(([x,z])=>createLantern(x,z));
 }
 
 function createPlayer() {
@@ -796,8 +847,26 @@ function createBoxyLuangPuThuadModel() {
   return group;
 }
 
+function createBoxyCelestialModel(id) {
+  const g=createBlockHumanoid({skin:id==='ramasura'?0xb95c51:0xe6b28a,outfit:id==='mekhala'?0x50b6bd:id==='ramasura'?0x80609c:0x91b6cf,crown:true,sash:true,longHair:id==='mekhala'});
+  if(id==='mekhala') addStyledShape(g,new THREE.IcosahedronGeometry(0.25),0xb8f5ff,[0.65,1.35,0.1]);
+  else if(id==='ramasura') {
+    addBlock(g,[0.08,1.7,0.08],0x825b42,[0.7,0.8,0]);
+    addBlock(g,[0.5,0.38,0.12],0xcce6ee,[0.9,1.47,0]);
+    for(const side of [-1,1]) addBlock(g,[0.07,0.15,0.07],0xffedc2,[side*0.2,1.16,0.4]);
+  } else {
+    addBlock(g,[0.09,1.1,0.08],0xe1edf5,[0.7,1,0]);
+    addBlock(g,[0.36,0.06,0.12],0xe8b54e,[0.7,0.52,0]);
+    addBlock(g,[0.44,0.5,0.12],0xe8b54e,[-0.55,0.65,0.22]);
+  }
+  return g;
+}
+
 function createBoxyCharacterModel(creature) {
   const factories = {
+    mekhala: () => createBoxyCelestialModel("mekhala"),
+    ramasura: () => createBoxyCelestialModel("ramasura"),
+    arjuna: () => createBoxyCelestialModel("arjuna"),
     macchanu: createBoxyMacchanuModel,
     chalawan: createBoxyChalawanModel,
     "phra-aphai-mani": createBoxyPhraAphaiModel,
@@ -951,7 +1020,7 @@ async function addCreatureModels() {
 
 function setCameraSize() {
   const aspect = window.innerWidth / window.innerHeight;
-  const viewHeight = aspect < 0.8 ? 24 : aspect < 1.35 ? 22 : 21;
+  const viewHeight = CAST_PREVIEW ? 29 : aspect < 0.8 ? 24 : aspect < 1.35 ? 22 : 21;
   camera.left = (-viewHeight * aspect) / 2;
   camera.right = (viewHeight * aspect) / 2;
   camera.top = viewHeight / 2;
@@ -1001,7 +1070,7 @@ function updatePlayer(delta, elapsed) {
 }
 
 function updateCamera(delta) {
-  const target = CAST_PREVIEW ? new THREE.Vector3(0,1.5,0) : new THREE.Vector3(player.position.x, player.position.y + 0.4, player.position.z);
+  const target = CAST_PREVIEW ? new THREE.Vector3(0,1.5,-2.75) : new THREE.Vector3(player.position.x, player.position.y + 0.4, player.position.z);
   const desired = target.clone().add(CAST_PREVIEW ? new THREE.Vector3(0,24,24) : new THREE.Vector3(17, 19, 17));
   camera.position.lerp(desired, 1 - Math.pow(0.001, delta));
   camera.lookAt(target);

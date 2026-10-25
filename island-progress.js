@@ -1,6 +1,9 @@
 export const SAVE_KEY = 'thai-mythidex-island-v1';
 export const ITEMS = { mango: 'Mango', lotus: 'Lotus', shell: 'Shell' };
 export const REQUESTS = {
+  mekhala: ['shell', 'A shell to remember the ocean beneath the clouds?'],
+  ramasura: ['mango', 'Even thunder needs a sweet little break.'],
+  arjuna: ['lotus', 'A lotus for a peaceful watch at Mount Meru.'],
   macchanu: ['mango', 'A little snack for a river adventure?'],
   chalawan: ['lotus', 'A lotus would brighten my riverbank.'],
   'phra-aphai-mani': ['shell', 'Find me a shell to inspire a seaside melody.'],

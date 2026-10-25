@@ -232,7 +232,34 @@ function monk() {
   g.userData.arms.forEach((arm,i)=>{arm.userData.restX=-0.85;arm.rotation.x=-0.85;arm.rotation.z=(i?1:-1)*-0.5;});
   return g;
 }
-const factories={macchanu,chalawan,'phra-aphai-mani':aphai,'nang-phisua-samut':ogre,'phra-lo':phraLo,'phra-phuean-phaeng':twins,manora,suthon,'luang-pu-thuad':monk};
+function mekhala() {
+  const g=humanoid({outfit:0x50b6bd,long:true});
+  const arm=g.userData.arms[1];arm.rotation.z=-1.9;
+  // The crystal rests in her raised palm; the same sculpted face and crown as the cast.
+  mesh(arm,new THREE.IcosahedronGeometry(0.23,0),0xb8f5ff,[0.09,-0.81,0.04],[1,1,1],{emissive:0x55cce5,emissiveIntensity:0.65,roughness:0.18,metalness:0.2});
+  for(const side of [-1,1]) leaf(g,0xb3e5e5,[[side*0.25,1.25,-0.2],[side*0.85,1.06,-0.3],[side*1.02,0.42,-0.2]],0.13);
+  lotus(g,[-0.56,2.05,0.15]);return g;
+}
+function ramasura() {
+  const g=humanoid({skin:0xb95c51,outfit:0x80609c,ogre:true});
+  for(const side of [-1,1]) {
+    const tusk=mesh(g,new THREE.ConeGeometry(0.065,0.22,12),CREAM,[side*0.22,1.52,0.56]);
+    tusk.rotation.z=side*-0.2;
+  }
+  tube(g,0x825b42,[[0.8,0.3,0.08],[0.8,1.2,0.08],[0.8,2.15,0.08]],0.055);
+  const blade=new THREE.Shape();blade.moveTo(0,0.23);blade.quadraticCurveTo(0.52,0.46,0.59,0.13);blade.lineTo(0.59,-0.2);blade.quadraticCurveTo(0.26,-0.08,0,-0.13);blade.closePath();
+  mesh(g,new THREE.ExtrudeGeometry(blade,{depth:0.09,bevelEnabled:true,bevelSize:0.035,bevelThickness:0.025,bevelSegments:2,steps:1}),0xcce6ee,[0.79,1.83,0.03]);
+  jewel(g,[0.8,1.87,0.17],0x8dd8ed);return g;
+}
+function arjuna() {
+  const g=humanoid({outfit:0x91b6cf});
+  tube(g,GOLD,[[0.76,0.35,0.08],[0.76,0.78,0.08]],0.048);
+  tube(g,GOLD,[[0.57,0.79,0.08],[0.76,0.82,0.08],[0.95,0.79,0.08]],0.04);
+  leaf(g,0xe1edf5,[[0.76,0.8,0.08],[0.84,1.5,0.08],[0.7,2.12,0.08]],0.09);
+  const shield=mesh(g,new THREE.SphereGeometry(1,24,16),GOLD,[-0.62,0.94,0.28],[0.32,0.38,0.085]);
+  jewel(g,[-0.62,0.94,0.38],0x65a9cf);return g;
+}
+const factories={macchanu,chalawan,'phra-aphai-mani':aphai,'nang-phisua-samut':ogre,'phra-lo':phraLo,'phra-phuean-phaeng':twins,manora,suthon,'luang-pu-thuad':monk,mekhala,ramasura,arjuna};
 export function createFolkloreCharacter(creature) {
   const g=(factories[creature.id]||humanoid)();g.name=creature.name_en+' handcrafted folklore figurine';
   g.userData.assetSource='Original rounded folklore figurine';return g;

@@ -19,5 +19,5 @@ assert.equal(giveGift(p,'unknown'),false);
 assert.deepEqual(restoreProgress(JSON.stringify(p),ids),p);
 const all=restoreProgress('{}',ids);all.found=ids;all.bag={mango:9,lotus:9,shell:9};
 for(const id of ids) assert.equal(giveGift(all,id),true);
-assert.equal(all.gifts.length,9);assert.equal(Object.values(all.bag).reduce((a,b)=>a+b,0),18);
-console.log('PASS: malformed saves, inventory limits, unknown IDs, gift requirements, duplicate gifts, save round-trip, all nine friendships');
+assert.equal(all.gifts.length,ids.length);assert.equal(Object.values(all.bag).reduce((a,b)=>a+b,0),27-ids.length);
+console.log('PASS: malformed saves, inventory limits, unknown IDs, gift requirements, duplicate gifts, save round-trip, all registered friendships');

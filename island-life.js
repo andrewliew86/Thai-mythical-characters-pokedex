@@ -39,13 +39,14 @@ export function createIslandLife({ THREE, scene, state, player, groundHeight, is
     $('found-count').textContent = state.found.size;
     $('bag-count').textContent = Object.values(progress.bag).reduce((a, b) => a + b, 0);
     $('friend-count').textContent = progress.gifts.length;
+    $('friend-total').textContent = state.creatures.length;
   }
   function renderJournal() {
     $('journal-content').innerHTML = `<p class="journal-intro">A pocketful of little wonders. Collect along the trails, meet the island’s legends, and bring each one a thoughtful gift.</p>
       <div class="bag-grid">${Object.entries(ITEMS).map(([key, name]) => `<div><span>${{mango:'🥭',lotus:'✿',shell:'🐚'}[key]}</span><strong>${progress.bag[key]}</strong><small>${name}</small></div>`).join('')}</div>
-      <h3>Island friendships <span>${progress.gifts.length} / 9</span></h3>
+      <h3>Island friendships <span>${progress.gifts.length} / ${state.creatures.length}</span></h3>
       <div class="friend-list">${state.creatures.map(c => `<div><span>${progress.gifts.includes(c.id) ? '♥' : state.found.has(c.id) ? '♡' : '·'}</span><div><strong>${c.name_en}</strong><small>${progress.gifts.includes(c.id) ? 'A new island friend' : state.found.has(c.id) ? 'Would love a ' + ITEMS[REQUESTS[c.id][0]].toLowerCase() : 'Meet in ' + c.region}</small></div></div>`).join('')}</div>
-      <p class="journal-intro">${progress.gifts.length === 9 ? '✦ Island friend! Your kindness has reached every corner of the island.' : 'Make nine friends to earn the Island Friend keepsake.'} Fruit, flowers, and shells return after two minutes.</p>`;
+      <p class="journal-intro">${progress.gifts.length === state.creatures.length ? '✦ Island friend! Your kindness has reached every corner of the island.' : 'Make a friend of every legend to earn the Island Friend keepsake.'} Fruit, flowers, and shells return after two minutes.</p>`;
   }
   function openJournal() {
     if (document.querySelector('dialog[open]')) return;
@@ -130,6 +131,7 @@ export function createIslandLife({ THREE, scene, state, player, groundHeight, is
     ctx.fillStyle='#99b978'; ctx.beginPath(); ctx.ellipse(0,0,23,20,0,0,Math.PI*2); ctx.fill();
     ctx.strokeStyle='#76bac0'; ctx.lineWidth=1.6; ctx.beginPath();ctx.moveTo(-11,-6);ctx.lineTo(-11,10);ctx.stroke();
     ctx.strokeStyle='#a88760';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(15,7);ctx.lineTo(25,9.4);ctx.stroke();
+    ctx.fillStyle='#e3c474';ctx.beginPath();ctx.moveTo(8,-10);ctx.lineTo(12,-17);ctx.lineTo(16,-10);ctx.closePath();ctx.fill();
     for(const m of state.sprites) {ctx.fillStyle=progress.gifts.includes(m.userData.creature.id)?'#cf7787':'#fff7df';ctx.beginPath();ctx.arc(m.position.x,m.position.z,0.85,0,Math.PI*2);ctx.fill();}
     ctx.fillStyle='#28584e';ctx.strokeStyle='#fff';ctx.lineWidth=0.6;ctx.beginPath();ctx.arc(player.position.x,player.position.z,1.25,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();
   }
@@ -147,7 +149,7 @@ export function createIslandLife({ THREE, scene, state, player, groundHeight, is
       panel.querySelector('button').addEventListener('click', () => {
         if (!giveGift(progress,creature.id)) return;
         save(); panel.querySelector('p').textContent='Thank you! You’ve made my day.'; panel.querySelector('button').textContent='Friends ♥';panel.querySelector('button').disabled=true;panel.querySelector('.friend-heart').textContent='♥';
-        toast(progress.gifts.length === 9 ? '✦ Island Friend keepsake earned. Nine friendships, one happy island.' : '♥ A new friendship with ' + creature.name_en);
+        toast(progress.gifts.length === state.creatures.length ? '✦ Island Friend keepsake earned. All legends befriended, one happy island.' : '♥ A new friendship with ' + creature.name_en);
       });
       if(first) toast('✦ ' + creature.name_en + ' added to your field journal');
     },
