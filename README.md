@@ -30,7 +30,7 @@ legendary characters from across Thailand.
   gifts, inventory, and harvest timers save automatically in this browser.
 - Use the live minimap to locate legends and keep track of your position.
 - Meet twelve individually designed folklore figurines with large expressive eyes,
-  blinking, curved Thai crowns, embroidered outfits, and distinct silhouettes.
+  blinking, crown-free sculpted hairstyles, embroidered outfits, and distinct silhouettes.
   Manora has animated feathered wings; Macchanu has a merfolk tail; Chalawan
   has a tapered crocodile tail; and the monk has a calm face and an alms bowl.
 - Explore beneath curved, ringed coconut palms with arching fronds, smooth
@@ -55,6 +55,9 @@ legendary characters from across Thailand.
 - `island-progress.js` validates saved progress and gift transactions.
 - `island-contact.js` handles contact entry, exit, and repeat-trigger prevention.
 - `folklore-characters.js` builds and animates the redesigned rounded cast.
+- `village-character-head.js` shares the approved soft eyes, smile, blinking, and sculpted hair across the cast and explorer.
+- `mekhala-redesign.js` builds the approved Mekhala model.
+- `cast-review.html` shows all twelve updated legends together for design review.
 - `island-trees.js` builds the curved coconut palms.
 - `tests/island-progress.test.mjs` checks save recovery and the friendship loop.
 - `tests/island-contact.test.mjs` checks automatic contacts, dismissal, re-entry,
@@ -95,10 +98,13 @@ Keep values containing commas inside quotes, such as
 ## Character Art Direction
 
 The active cast is assembled in `folklore-characters.js` from smooth sculptural
-geometry. Faces use large glossy eyes, subtle blush, smiles, and occasional
-blinks. Costumes use curved profiles, gold embroidery, jeweled accents, and
-Thai-inspired tiered crowns. Each legend has its own accessories and silhouette;
-the twins have complementary dresses, Phra Aphai Mani holds his flute, Suthon
+geometry. Faces follow the approved Mekhala design, with relaxed eyelids, shaded
+irises, restrained highlights, warm smiles, subtle blush, and occasional blinks.
+Hair uses continuous sculpted shells with fine strand shading, short cuts, bobs,
+and longer styles; the monk remains bald and Macchanu retains his pale monkey mask. Costumes use curved profiles, gold embroidery, jeweled accents, and
+crown-free hairstyles. Each legend has its own accessories and silhouette;
+Mount Meru has sandy light-brown slopes and a soft snow cap to match the island.
+The twins have complementary dresses, Phra Aphai Mani holds his flute, Suthon
 carries a bow and quiver, and Nang Phisua Samut has tusks and braided hair.
 
 The Characters switch swaps the cast live without clearing discoveries or
@@ -136,7 +142,7 @@ older saves retain their existing progress.
 Open `preview.html` for the combined character and world review.
 Preview the new area at `explore.html?meru-preview`, or all twelve rounded
 figures at `explore.html?cast-preview`. The Field Guide has a Celestial filter.
-Mount Meru is an island-scale interpretation with a cute Fuji-inspired blue cone,
+Mount Meru is an island-scale interpretation with a cute Fuji-inspired light-brown cone,
 scalloped snow cap, and a little smiling face.
 
 Lore references: [Thailand Cultural Encyclopedia](https://db.sac.or.th/thailand-cultural-encyclopedia/detail.php?id=25852)

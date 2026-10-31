@@ -2,7 +2,8 @@ import * as THREE from "three";
 import { createIslandLife } from './island-life.js?v=20261025-1';
 import { createContactGate } from './island-contact.js?v=20261025-1';
 import { createPalmTree } from './island-trees.js?v=20261025-1';
-import { createFolkloreCharacter, animateFolkloreCharacter } from './folklore-characters.js?v=20261025-1';
+import { createFolkloreCharacter, animateFolkloreCharacter } from './folklore-characters.js?v=20261031-2';
+import { createVillageHead } from './village-character-head.js?v=20261031-2';
 
 const DATA_URL = "data/creatures.csv";
 const WORLD_RADIUS_X = 25;
@@ -514,7 +515,7 @@ function createMountMeru() {
   const group = new THREE.Group();group.name = 'Mount Meru — cosmic mountain';
   group.position.set(12,groundHeight(12,-13)+0.55,-13);scene.add(group);
   const profile=[[4.15,0],[4.05,0.18],[3.65,0.7],[3.1,1.5],[2.55,2.5],[1.98,3.55],[1.4,4.65],[0.96,5.5],[0.65,5.95],[0.35,6.1],[0,6.1]];
-  addMesh(new THREE.LatheGeometry(profile.map(([r,y])=>new THREE.Vector2(r,y)),64),material(0x8cbcc9),0,0,0,group);
+  addMesh(new THREE.LatheGeometry(profile.map(([r,y])=>new THREE.Vector2(r,y)),64),material(0xc5a078),0,0,0,group);
   // A rounded snow cap with a gently scalloped hem, rather than a temple spire.
   const vertices=[],indices=[],segments=64,bands=12;
   for(let band=0;band<=bands;band++) {
@@ -575,10 +576,8 @@ function createPlayer() {
   group.add(shadow);
 
   const body=addMesh(new THREE.SphereGeometry(0.52, 16, 12), shirt, 0, 0.53, 0, group);body.scale.set(0.9,1.05,0.68);
-  const head=addMesh(new THREE.SphereGeometry(0.58, 20, 16), skin, 0, 1.43, 0, group);head.scale.z=0.88;
-  addThaiFace(group,1.43,0xe6a36f,'smile',1.06);
-  const hairCap = addMesh(new THREE.SphereGeometry(0.59, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), hair, 0, 1.57, 0, group);
-  hairCap.scale.y = 0.72;
+  const head=createVillageHead({skin:0xe6a36f,hairColor:0x35231e,hairStyle:'short',lashes:false,earrings:false,irisColor:'#765c43'});
+  head.position.y=-0.53;group.add(head);
 
   const createLimb = (x, y, limbMaterial, isLeg = false) => {
     const pivot = new THREE.Group();
@@ -730,7 +729,7 @@ function createBlockHumanoid(options = {}) {
     addBlock(group, [0.28, 0.14, 0.42], options.shoeColor || 0x3a2930, [side * 0.19, -0.49, 0.06]);
   });
   if (options.sash) addBlock(group, [0.13, 0.92, 0.46], trim, [-0.03, 0.58, 0.03], [0, 0, -0.55]);
-  if (options.crown) addBlockCrown(group, 1.78, options.crownColor || trim);
+  // The cast now wears no crowns in either character style.
   return group;
 }
 
@@ -776,7 +775,7 @@ function createBoxyChalawanModel() {
   addBlock(group, [0.74, 0.48, 0.74], green, [0, 0.45, -1.08]);
   addBlock(group, [0.52, 0.38, 0.72], green, [0, 0.43, -1.72], [0.08, 0, 0]);
   addBlock(group, [0.3, 0.26, 0.72], green, [0, 0.39, -2.28], [0.14, 0, 0]);
-  addBlockCrown(group, 1.02, 0xf2c84b, 0.82);
+
   return group;
 }
 
@@ -911,12 +910,14 @@ function saveCharacterStyle(style) {
 }
 
 function disposeCharacterModel(model) {
+  const textures=new Set(),materials=new Set(),geometries=new Set();
   model.traverse((child) => {
+    for(const key of ['openFaceTexture','closedFaceTexture']) if(child.userData[key]) textures.add(child.userData[key]);
     if (!child.isMesh) return;
-    child.geometry?.dispose();
-    if (Array.isArray(child.material)) child.material.forEach((meshMaterial) => meshMaterial.dispose());
-    else child.material?.dispose();
+    if(child.geometry) geometries.add(child.geometry);
+    for(const mat of Array.isArray(child.material)?child.material:[child.material]) if(mat){materials.add(mat);if(mat.map)textures.add(mat.map);}
   });
+  textures.forEach(t=>t.dispose());materials.forEach(m=>m.dispose());geometries.forEach(g=>g.dispose());
 }
 
 async function toggleCharacterStyle() {

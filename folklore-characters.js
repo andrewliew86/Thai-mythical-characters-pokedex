@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { createVillageHead, createSoftAnimalEye } from './village-character-head.js?v=20261031-2';
+import { createMekhalaRedesign } from './mekhala-redesign.js?v=20261031-2';
 
 // Rounded, individually dressed folklore figurines. All geometry is owned by its model.
 const GOLD = 0xe8b54e, INK = 0x302d39, CREAM = 0xffedc2;
@@ -27,51 +29,6 @@ function leaf(g,c,points,width=0.2) {
   const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(v,3));geometry.setIndex(idx);geometry.computeVertexNormals();
   return mesh(g,geometry,c,[0,0,0],[1,1,1],{side:THREE.DoubleSide});
 }
-function face(g,skin,y=1.65,{calm=false,monkey=false,ogre=false}={}) {
-  ball(g,skin,[0,y,0],[0.67,0.64,0.57]);
-  for(const side of [-1,1]) {
-    ball(g,skin,[side*0.64,y-0.02,0],[0.16,0.21,0.11]);
-    ball(g,0xdba18b,[side*0.68,y-0.03,0.07],[0.075,0.11,0.045]);
-  }
-  if(monkey) {
-    for(const side of [-1,1]) ball(g,0xffe4bb,[side*0.23,y+0.015,0.41],[0.3,0.36,0.19]);
-    ball(g,0xf6d4a4,[0,y-0.23,0.49],[0.34,0.2,0.17]);
-  }
-  const eyes=[];
-  for(const side of [-1,1]) {
-    const eye=new THREE.Group();eye.position.set(side*0.235,y+0.035,monkey?0.577:0.523);g.add(eye);
-    if(calm) tube(eye,INK,[[-0.085,0,0],[0,0.025,0.025],[0.085,0,0]],0.019);
-    else {
-      // Smaller, softer eyes; the monk's closed eyes and crocodile use separate paths.
-      ball(eye,0xfff8e8,[0,0,0],[0.105,0.125,0.05]);
-      ball(eye,0x514039,[side*-0.008,-0.005,0.044],[0.073,0.095,0.028]);
-      ball(eye,0xffffff,[-0.02,0.036,0.069],[0.021,0.025,0.01]);
-      ball(eye,0xbd9882,[0.024,-0.042,0.07],[0.011,0.014,0.006]);
-    }
-    eyes.push(eye);
-    tube(g,INK,[[side*0.12,y+0.27,0.5],[side*0.23,y+0.29,0.49],[side*0.34,y+0.25,0.46]],0.019);
-    ball(g,ogre?0x8eaf87:0xedac9e,[side*0.4,y-0.17,0.46],[0.105,0.055,0.025]);
-  }
-  ball(g,monkey?0xc79068:skin,[0,y-0.11,monkey?0.68:0.574],[0.085,0.075,0.065]);
-  tube(g,0x8c5351,[[-0.1,y-0.29,0.526],[0,y-0.325,0.56],[0.1,y-0.29,0.526]],0.016);
-  g.userData.eyes=eyes;
-}
-function hair(g,c=INK,long=false) {
-  mesh(g,new THREE.SphereGeometry(0.685,24,16,0,Math.PI*2,0,Math.PI/2.15),c,[0,1.68,-0.02],[1,1,0.87]);
-  for(let i=0;i<5;i++) ball(g,c,[(i-2)*0.2,2.025-Math.abs(i-2)*0.035,0.36],[0.16,0.19,0.13]);
-  if(long) {
-    ball(g,c,[0,1.5,-0.38],[0.56,0.68,0.24]);
-    for(const side of [-1,1]) tube(g,c,[[side*0.56,1.96,-0.08],[side*0.59,1.4,0.01],[side*0.49,0.93,0.02]],0.12);
-  }
-}
-function crown(g,y=2.15,size=1,c=GOLD) {
-  const h=new THREE.Group();h.position.y=y;h.scale.setScalar(size);g.add(h);
-  dress(h,c,[[0.42,0],[0.44,0.07],[0.36,0.19],[0.3,0.27],[0.22,0.37],[0.17,0.48],[0.11,0.65],[0,0.92]]);
-  [0.045,0.19,0.36,0.5].forEach((y,i)=>ring(h,CREAM,[0,y,0],[0.43,0.35,0.225,0.155][i],0.022));
-  for(const side of [-1,1]) tube(h,c,[[side*0.35,0.02,0],[side*0.55,0.18,0],[side*0.48,0.39,0]],0.043);
-  ball(h,0xd86e70,[0,0.19,0.347],[0.08,0.11,0.036]);
-  ball(h,CREAM,[-0.02,0.225,0.379],[0.018,0.025,0.01]);
-}
 function jewel(g,p,c=0x62b8ae) {
   ball(g,GOLD,p,[0.105,0.135,0.05]);ball(g,c,[p[0],p[1],p[2]+0.044],[0.064,0.085,0.025]);
 }
@@ -81,32 +38,28 @@ function embroidery(g,y,r,c=CREAM) {
 function humanoid({skin=0xe9b287,outfit=0x458c86,trim=GOLD,long=false,bald=false,calm=false,monkey=false,ogre=false,robe=true,hairColor=INK,royal=true}={}) {
   const g=new THREE.Group();
   if(robe) {
-    dress(g,outfit,[[0.43,0.2],[0.5,0.27],[0.45,0.55],[0.33,0.88]]);
-    ring(g,trim,[0,0.27,0],0.48,0.033);embroidery(g,0.38,0.466);
+    dress(g,outfit,[[0.37,0.2],[0.4,0.27],[0.37,0.55],[0.28,0.88]]);
+    ring(g,trim,[0,0.27,0],0.39,0.022);embroidery(g,0.38,0.38);
   }
-  ball(g,outfit,[0,0.99,0],[0.42,0.47,0.29]);
-  ring(g,trim,[0,0.8,0],0.35,0.05);jewel(g,[0,0.82,0.31]);
+  const bodice=dress(g,outfit,[[0.28,0.79],[0.27,0.95],[0.33,1.22],[0.35,1.3],[0.23,1.36]]);bodice.scale.z=0.78;
+  ring(g,trim,[0,0.8,0],0.285,0.033);jewel(g,[0,0.82,0.25]);
   const arms=[];
   for(const side of [-1,1]) {
     if(!monkey) {
       ball(g,skin,[side*0.23,0.18,0],[0.145,0.24,0.15]);
       ball(g,0x654d48,[side*0.23,0.065,0.11],[0.17,0.095,0.25]);
     }
-    const arm=new THREE.Group();arm.position.set(side*0.42,1.22,0);arm.rotation.z=side*0.13;g.add(arm);
-    ball(arm,outfit,[side*0.055,-0.12,0],[0.18,0.23,0.19]);
-    ball(arm,skin,[side*0.09,-0.35,0.025],[0.13,0.22,0.13]);
-    ring(arm,trim,[side*0.09,-0.44,0.025],0.126,0.025);
-    ball(arm,skin,[side*0.09,-0.53,0.04],[0.14,0.15,0.125]);arms.push(arm);
+    const arm=new THREE.Group();arm.position.set(side*0.34,1.22,0);arm.rotation.z=side*0.13;g.add(arm);
+    mesh(arm,new THREE.CapsuleGeometry(0.12,0.16,6,16),outfit,[side*0.04,-0.12,0]);
+    ball(arm,skin,[side*0.09,-0.35,0.025],[0.095,0.22,0.095]);
+    ring(arm,trim,[side*0.09,-0.44,0.025],0.096,0.02);
+    ball(arm,skin,[side*0.09,-0.53,0.04],[0.105,0.12,0.095]);arms.push(arm);
   }
-  face(g,skin,1.76,{calm,monkey,ogre});
-  if(!bald) { // Shift the scalp with the larger head.
-    const scalp=new THREE.Group();scalp.position.y=0.11;g.add(scalp);hair(scalp,hairColor,long);
-  }
+  const head=createVillageHead({skin,hairColor,hairStyle:long?'bob':'short',long,bald,calm,monkey,lashes:long&&!monkey,earrings:royal&&!monkey,irisColor:ogre?'#8c7047':long?'#315d72':'#765c43'});
+  head.position.y=-0.20;head.scale.set(1.10,1,1.10);g.add(head);
   if(royal) {
-    crown(g,2.27,0.87);
     for(const side of [-1,1]) {
-      jewel(g,[side*0.6,1.56,0.075],0xdf9494);
-      ball(g,trim,[side*0.38,1.3,0.06],[0.22,0.1,0.29]);
+      ball(g,trim,[side*0.38,1.3,0.06],[0.16,0.075,0.21]);
     }
     tube(g,trim,[[-0.27,1.32,0.24],[-0.12,1.15,0.32],[0.19,0.88,0.3]],0.045);
     embroidery(g,1.16,0.34,trim);
@@ -138,9 +91,7 @@ function chalawan() {
   ball(g,0x74b18a,[0,0.79,1.22],[0.68,0.2,0.57]);
   for(const side of [-1,1]) {
     ball(g,0x71ad86,[side*0.42,1.3,0.95],[0.27,0.26,0.24]);
-    ball(g,0xfff9df,[side*0.43,1.32,1.135],[0.16,0.19,0.055]);
-    ball(g,INK,[side*0.43,1.31,1.18],[0.09,0.14,0.04]);
-    ball(g,0xffffff,[side*0.43-0.025,1.365,1.217],[0.026,0.032,0.012]);
+    const eye=createSoftAnimalEye();eye.position.set(side*0.43,1.32,1.18);g.add(eye);
     ball(g,0x386e5c,[side*0.31,0.94,1.58],[0.057,0.022,0.045]);
     for(const z of [-0.68,0.43]) {
       ball(g,0x559778,[side*0.67,0.33,z],[0.26,0.27,0.32]);
@@ -153,7 +104,7 @@ function chalawan() {
   const tail=new THREE.TubeGeometry(curve,32,1,12,false),pos=tail.attributes.position;
   for(let i=0;i<pos.count;i++){const t=Math.floor(i/13)/32,center=curve.getPointAt(t);const r=0.39*(1-t)+0.025;pos.setXYZ(i,center.x+(pos.getX(i)-center.x)*r,center.y+(pos.getY(i)-center.y)*r,center.z+(pos.getZ(i)-center.z)*r);}tail.computeVertexNormals();mesh(g,tail,0x559778);
   for(let i=0;i<6;i++) ball(g,0x3f7d68,[-Math.max(0,i-2)*0.14,1.08-i*0.07,0.1-i*0.37],[0.13,0.19-i*0.012,0.18]);
-  crown(g,1.55,0.62);return g;
+  return g;
 }
 function aphai() {
   const g=humanoid({outfit:0x5a97bb,long:false});
@@ -225,21 +176,13 @@ function monk() {
   for(let i=0;i<4;i++) tube(g,0xb7793e,[[-0.29+i*0.075,1.28,0.19],[-0.1+i*0.075,0.8,0.33],[0.27+i*0.02,0.35,0.31]],0.035);
   for(const side of [-1,1]) {
     ball(g,0xdcb28e,[side*0.23,0.065,0.13],[0.18,0.085,0.24]);
-    tube(g,0xb28b72,[[side*0.13,2.035,0.48],[side*0.24,2.055,0.46],[side*0.32,2.03,0.44]],0.012);
   }
   for(let i=0;i<10;i++) {const a=(i-4.5)*0.17;ball(g,0x805d48,[Math.sin(a)*0.38,1.22-Math.cos(a)*0.21,0.29],[0.043,0.047,0.038]);}
   ball(g,0x595e58,[0,0.85,0.48],[0.26,0.19,0.23]);ring(g,0xd7b473,[0,0.92,0.48],0.235,0.025);
   g.userData.arms.forEach((arm,i)=>{arm.userData.restX=-0.85;arm.rotation.x=-0.85;arm.rotation.z=(i?1:-1)*-0.5;});
   return g;
 }
-function mekhala() {
-  const g=humanoid({outfit:0x50b6bd,long:true});
-  const arm=g.userData.arms[1];arm.rotation.z=-1.9;
-  // The crystal rests in her raised palm; the same sculpted face and crown as the cast.
-  mesh(arm,new THREE.IcosahedronGeometry(0.23,0),0xb8f5ff,[0.09,-0.81,0.04],[1,1,1],{emissive:0x55cce5,emissiveIntensity:0.65,roughness:0.18,metalness:0.2});
-  for(const side of [-1,1]) leaf(g,0xb3e5e5,[[side*0.25,1.25,-0.2],[side*0.85,1.06,-0.3],[side*1.02,0.42,-0.2]],0.13);
-  lotus(g,[-0.56,2.05,0.15]);return g;
-}
+function mekhala() { return createMekhalaRedesign(); }
 function ramasura() {
   const g=humanoid({skin:0xb95c51,outfit:0x80609c,ogre:true});
   for(const side of [-1,1]) {
@@ -262,10 +205,11 @@ function arjuna() {
 const factories={macchanu,chalawan,'phra-aphai-mani':aphai,'nang-phisua-samut':ogre,'phra-lo':phraLo,'phra-phuean-phaeng':twins,manora,suthon,'luang-pu-thuad':monk,mekhala,ramasura,arjuna};
 export function createFolkloreCharacter(creature) {
   const g=(factories[creature.id]||humanoid)();g.name=creature.name_en+' handcrafted folklore figurine';
-  g.userData.assetSource='Original rounded folklore figurine';return g;
+  g.userData.assetSource='Approved village-style folklore character';return g;
 }
 export function animateFolkloreCharacter(model,time,index) {
   model.traverse(g=>{
+    if(g.userData.faceMaterial) {const closed=(time+index*0.73)%4.6<0.14;g.userData.faceMaterial.map=closed?g.userData.closedFaceTexture:g.userData.openFaceTexture;}
     if(g.userData.eyes) {const phase=(time+index*0.73)%4.6;const openness=phase<0.14?0.12:1;g.userData.eyes.forEach(eye=>eye.scale.y=openness);}
     if(g.userData.wings) g.userData.wings.forEach(w=>w.rotation.y=w.userData.side*(0.08+Math.sin(time*1.6)*0.08));
     if(g.userData.arms) g.userData.arms.forEach((arm,i)=>arm.rotation.x=(arm.userData.restX||0)+Math.sin(time*1.5+index+i)*0.025);
