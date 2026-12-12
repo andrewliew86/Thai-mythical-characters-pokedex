@@ -1,3 +1,5 @@
+import { icon, legendCard } from './legend-card.js';
+
 const DATA_URL = "data/creatures.csv";
 
 const state = {
@@ -56,18 +58,6 @@ function parseCsv(text) {
   );
 }
 
-function toStats(creature) {
-  return [
-    ["Charm", creature.stat_charm],
-    ["Mystic", creature.stat_mystic],
-    ["Courage", creature.stat_courage],
-    ["Chaos", creature.stat_chaos],
-  ].map(([label, rawValue]) => ({
-    label,
-    value: Math.max(0, Math.min(100, Number(rawValue) || 0)),
-  }));
-}
-
 function applyRegion(region) {
   state.region = region;
   state.filtered =
@@ -80,15 +70,30 @@ function applyRegion(region) {
   }
 
   regionButtons.forEach((button) => {
-    button.classList.toggle("active", button.dataset.region === region);
+    const selected = button.dataset.region === region;
+    button.classList.toggle("active", selected);
+    button.setAttribute("aria-pressed", selected);
   });
 
-  render();
+  renderList();
+  document.querySelector(".turn").hidden = state.filtered.length < 2;
+  selectCreature(state.selectedId);
 }
 
 function selectCreature(id) {
   state.selectedId = id;
-  render();
+  const current = state.filtered.find(c => c.id === id);
+  cardEl.innerHTML = current ? legendCard(current) : '<p>No legends in this region yet.</p>';
+  for (const button of listEl.children) {
+    const selected = button.dataset.id === id;
+    button.classList.toggle("active", selected);
+    button.setAttribute("aria-pressed", selected);
+    if (selected) {
+      const rect = button.getBoundingClientRect(), list = listEl.getBoundingClientRect();
+      if (rect.top < list.top || rect.bottom > list.bottom) listEl.scrollTop += rect.top - list.top;
+      if (rect.left < list.left || rect.right > list.right) listEl.scrollLeft += rect.left - list.left;
+    }
+  }
 }
 
 function renderList() {
@@ -97,11 +102,12 @@ function renderList() {
     .map(
       (creature) => `
         <button class="entry-button ${creature.id === state.selectedId ? "active" : ""}" type="button" data-id="${creature.id}">
-          <img class="entry-thumb" src="${creature.image}" alt="">
+          <span class="stamp"><img src="${creature.image}" alt=""></span>
           <span>
             <span class="entry-name">${creature.name_en}</span>
             <span class="entry-region">${creature.region}</span>
           </span>
+          ${icon('right')}
         </button>
       `,
     )
@@ -112,100 +118,16 @@ function renderList() {
   });
 }
 
-function renderCard() {
-  const creature = state.filtered.find((entry) => entry.id === state.selectedId);
-
-  if (!creature) {
-    cardEl.innerHTML = '<p class="empty">No legends found in this region yet.</p>';
-    return;
-  }
-
-  const powers = [creature.power_1, creature.power_2, creature.power_3].filter(Boolean);
-  const stats = toStats(creature);
-
-  cardEl.innerHTML = `
-    <div class="card-top">
-      <div class="art-panel">
-        <img class="creature-art" src="${creature.image}" alt="${creature.name_en}">
-      </div>
-      <div class="card-title">
-        <span class="number">MY-${creature.number}</span>
-        <h2>${creature.name_en}</h2>
-        <p class="thai-name">${creature.name_th}</p>
-        <div class="chips">
-          <span class="chip">${creature.region}</span>
-          <span class="chip">${creature.type}</span>
-          <span class="chip">${creature.element}</span>
-        </div>
-      </div>
-    </div>
-
-    <div class="card-body">
-      <section class="info-panel">
-        <h3 class="section-title">Origin story</h3>
-        <p class="story">${creature.origin_story}</p>
-        <div class="fact-grid">
-          <div class="fact">
-            <span>Home turf</span>
-            <strong>${creature.locality}</strong>
-          </div>
-          <div class="fact">
-            <span>Lore age</span>
-            <strong>${creature.lore_age}</strong>
-          </div>
-          <div class="fact">
-            <span>Height (estimated)</span>
-            <strong>${creature.height_estimate}</strong>
-          </div>
-          <div class="fact">
-            <span>Weight (estimated)</span>
-            <strong>${creature.weight_estimate}</strong>
-          </div>
-          <div class="fact">
-            <span>First spotted in</span>
-            <strong>${creature.source}</strong>
-          </div>
-        </div>
-      </section>
-
-      <section class="power-panel">
-        <h3 class="section-title">Signature powers</h3>
-        <div class="power-list">
-          ${powers
-            .map(
-              (power, index) => `
-                <div class="power">
-                  <span class="power-mark">${index + 1}</span>
-                  <span>${power}</span>
-                </div>
-              `,
-            )
-            .join("")}
-        </div>
-
-        <h3 class="section-title">Folklore stats</h3>
-        <div class="stats">
-          ${stats
-            .map(
-              (stat) => `
-                <div class="stat-row">
-                  <span class="stat-label">${stat.label}</span>
-                  <span class="stat-track"><span class="stat-fill" style="width: ${stat.value}%"></span></span>
-                  <span class="stat-value">${stat.value}</span>
-                </div>
-              `,
-            )
-            .join("")}
-        </div>
-        <p class="cute-note">${creature.dex_note}</p>
-      </section>
-    </div>
-  `;
+for (const node of document.querySelectorAll("[data-icon]")) {
+  node.insertAdjacentHTML("afterbegin", icon(node.dataset.icon));
 }
 
-function render() {
-  renderList();
-  renderCard();
+for (const button of document.querySelectorAll("[data-step]")) {
+  button.addEventListener("click", () => {
+    const index = state.filtered.findIndex(c => c.id === state.selectedId);
+    const count = state.filtered.length;
+    if (count) selectCreature(state.filtered[(index + Number(button.dataset.step) + count) % count].id);
+  });
 }
 
 regionButtons.forEach((button) => {

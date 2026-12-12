@@ -8,26 +8,28 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;600;700;800&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="legend-card.css">
   </head>
   <body>
     <main class="app-shell">
-      <nav class="view-tabs" aria-label="App views">
-        <a class="active" href="index.html" aria-current="page">Field Guide</a>
-        <a href="explore.html">3D World</a>
-      </nav>
-
-      <section class="hero" aria-labelledby="page-title">
-        <div class="hero-copy">
-          <p class="eyebrow">Thailand folklore field guide</p>
-          <h1 id="page-title">Thai Mythidex</h1>
-          <p class="intro">
-            Pick a region, meet a local legend, and flip through folklore cards with a playful Thai twist.
-          </p>
-        </div>
-      </section>
+      <header class="masthead">
+        <h1>
+          <svg viewBox="0 0 64 58" width="54" height="49" aria-hidden="true">
+            <path fill="#258775" d="M32 50Q6 55 1 32Q23 31 32 47Q41 31 63 32Q58 55 32 50"/>
+            <path fill="#f29588" d="M31 44Q7 43 8 14Q29 17 32 39Q35 17 56 14Q57 43 31 44"/>
+            <path fill="#f9be4c" stroke="#fff9e9" stroke-width="3" d="M32 44Q9 26 32 2Q55 26 32 44Z"/>
+            <path fill="#fff7d9" d="M32 15Q32 25 40 26Q32 27 32 36Q32 27 24 26Q32 25 32 15"/>
+          </svg>
+          Thai Mythidex
+        </h1>
+        <nav class="view-tabs" aria-label="App views">
+          <a class="active" href="index.html" aria-current="page" data-icon="book">Field Guide</a>
+          <a href="explore.html" data-icon="globe">3D World</a>
+        </nav>
+      </header>
 
       <section class="controls" aria-label="Region filters">
-        <button class="region-button active" type="button" data-region="All">All</button>
+        <button class="region-button active" type="button" data-region="All">All regions</button>
         <button class="region-button" type="button" data-region="Central Thailand">Central</button>
         <button class="region-button" type="button" data-region="Eastern / Gulf Coast">Eastern / Gulf</button>
         <button class="region-button" type="button" data-region="Northern Thailand">Northern</button>
@@ -38,16 +40,23 @@
       <section class="dex-layout">
         <aside class="creature-list" aria-label="Creature list">
           <div class="list-head">
-            <span>Local entries</span>
+            <span>Legends</span>
             <strong id="entry-count">0</strong>
           </div>
           <div id="creature-list" class="list-items"></div>
         </aside>
 
-        <article id="card" class="myth-card" aria-live="polite"></article>
+        <article class="myth-card">
+          <div class="turn">
+            <button aria-label="Previous legend" data-icon="left" data-step="-1"></button>
+            <button aria-label="Next legend" data-icon="right" data-step="1"></button>
+          </div>
+          <div id="card" aria-live="polite"></div>
+        </article>
       </section>
+      <footer><a href="cast-review.html" data-icon="globe">View all 3D figures</a></footer>
     </main>
 
-    <script src="app.js"></script>
+    <script type="module" src="app.js"></script>
   </body>
 </html>

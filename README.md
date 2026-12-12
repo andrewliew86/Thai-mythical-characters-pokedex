@@ -5,13 +5,20 @@ legendary characters from across Thailand.
 
 **Live app:** [andrewliew86.github.io/Thai-mythical-characters-pokedex](https://andrewliew86.github.io/Thai-mythical-characters-pokedex/)
 
-![The rebuilt Thai Mythidex 3D island with rounded folklore characters, smooth trees, winding paths, collectibles, temples, and a live minimap](assets/screenshots/thai-mythidex-3d-world.png)
+<p>
+  <img src="assets/portraits/macchanu.webp" alt="Macchanu" width="20%">
+  <img src="assets/portraits/chalawan.webp" alt="Chalawan" width="20%">
+  <img src="assets/portraits/mekhala.webp" alt="Mekhala" width="16%">
+  <img src="assets/portraits/manora.webp" alt="Manora" width="19%">
+  <img src="assets/portraits/phra-phuean-phaeng.webp" alt="Phra Phuean and Phra Phaeng" width="20%">
+</p>
 
 ## Features
 
 ### Field Guide
 
-- Browse legends from Central, Northern, Southern, and Eastern Thailand.
+- Meet twelve legends from Central, Northern, Southern and Eastern Thailand and the Celestial Realm.
+- Use the arrows to turn pages within a region. Expand **Field notes** for sources, lore ages and measurements.
 - Read short origin stories, lore ages, powers, dimensions, and folklore stats.
 - Store and extend all character information in a simple CSV file.
 - Use responsive layouts designed for desktop and mobile screens.
@@ -21,6 +28,7 @@ legendary characters from across Thailand.
 - Explore a cozy isometric island with continuous rolling terrain, sandy shores,
   winding paths, wooden river crossings, fruit trees, flowers, butterflies, Thai
   temples, and an offshore pier. Switch between afternoon and golden-hour light.
+- Press **Z** or tap the magnifying glass to toggle a closer view.
 - Play as a rounded explorer with a straw hat, backpack, and animated limbs.
 - Walk over mangoes, lotus flowers, and shells to collect them automatically.
   F and the Collect button also work from nearby. Items return after two minutes.
@@ -55,15 +63,18 @@ legendary characters from across Thailand.
 - `island-progress.js` validates saved progress and gift transactions.
 - `island-contact.js` handles contact entry, exit, and repeat-trigger prevention.
 - `folklore-characters.js` builds and animates the redesigned rounded cast.
-- `village-character-head.js` shares the approved soft eyes, smile, blinking, and sculpted hair across the cast and explorer.
-- `mekhala-redesign.js` builds the approved Mekhala model.
+- `village-character-head.js` shares the glossy eyes, smile, blinking, and sculpted hair across the cast and explorer.
+- `mekhala-redesign.js` builds the Mekhala model.
 - `cast-review.html` shows all twelve updated legends together for design review.
 - `island-trees.js` builds the curved coconut palms.
 - `tests/island-progress.test.mjs` checks save recovery and the friendship loop.
 - `tests/island-contact.test.mjs` checks automatic contacts, dismissal, re-entry,
   overlapping characters, modal pauses, and collectible respawns.
 - `data/creatures.csv` stores the folklore entries.
-- `assets/creatures/*.png` stores the Field Guide character portraits.
+- `assets/portraits/*.webp` stores the twelve transparent portraits and six illustrated landscapes.
+- `legend-card.js` and `legend-card.css` draw the shared Field Guide and island cards.
+- `soft-finish.js` adds fine grain and velvet edge lighting to the models.
+- `island-scenery.js` builds the mountain, tiered temple roofs, lagoon and ground materials.
 - `explore.js` assembles the world, handles movement, and retains the original
   boxy character builders as an optional style.
 - `assets/screenshots/` stores README and project screenshots.
@@ -84,9 +95,9 @@ Open the Field Guide at `http://localhost:8000` or open the 3D World directly at
 ## Add a New Character
 
 1. Add a row to `data/creatures.csv`.
-2. Put a matching portrait PNG in `assets/creatures`.
+2. Put a matching transparent portrait in `assets/portraits`.
 3. Set the row's `image` value, for example
-   `assets/creatures/new-legend.png`.
+   `assets/portraits/new-legend.webp`.
 4. Add the character's world position in `explore.js`.
 5. Register a rounded builder in `folklore-characters.js` and a boxy builder in
    `createBoxyCharacterModel()` in `explore.js`.
@@ -97,15 +108,15 @@ Keep values containing commas inside quotes, such as
 
 ## Character Art Direction
 
-The active cast is assembled in `folklore-characters.js` from smooth sculptural
-geometry. Faces follow the approved Mekhala design, with relaxed eyelids, shaded
-irises, restrained highlights, warm smiles, subtle blush, and occasional blinks.
-Hair uses continuous sculpted shells with fine strand shading, short cuts, bobs,
-and longer styles; the monk remains bald and Macchanu retains his pale monkey mask. Costumes use curved profiles, gold embroidery, jeweled accents, and
-crown-free hairstyles. Each legend has its own accessories and silhouette;
-Mount Meru has sandy light-brown slopes and a soft snow cap to match the island.
-The twins have complementary dresses, Phra Aphai Mani holds his flute, Suthon
-carries a bow and quiver, and Nang Phisua Samut has tusks and braided hair.
+The portraits are detailed illustrations of the cast. In the game, Three.js builds
+the figures from curved surfaces with soft edge lighting. Painted faces wrap
+around the heads and blink. The hairstyles, lotus blossoms, jewellery and
+embroidered hems help distinguish the figures at island scale.
+
+Open [the 3D gallery](cast-review.html) to see the twelve figures together.
+[Mount Meru](explore.html?meru-preview) has a rounded snow cap, a smiling
+face and moss along the lower slopes. The tiered temples have jade and red
+roofs with sweeping gold trim.
 
 The Characters switch swaps the cast live without clearing discoveries or
 friendships. Rounded is the default for new visitors. Add `?cast-preview` to

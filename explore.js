@@ -1,9 +1,12 @@
+import { soften } from './soft-finish.js';
+import { terrainMaterial, lagoon, templeRoof, roundedBox, sculptMountain } from './island-scenery.js';
+import { legendCard } from './legend-card.js';
 import * as THREE from "three";
-import { createIslandLife } from './island-life.js?v=20261025-1';
+import { createIslandLife } from './island-life.js?v=20261212-3';
 import { createContactGate } from './island-contact.js?v=20261025-1';
-import { createPalmTree } from './island-trees.js?v=20261025-1';
-import { createFolkloreCharacter, animateFolkloreCharacter } from './folklore-characters.js?v=20261031-2';
-import { createVillageHead } from './village-character-head.js?v=20261031-2';
+import { createPalmTree } from './island-trees.js?v=20261212-3';
+import { createFolkloreCharacter, animateFolkloreCharacter } from './folklore-characters.js?v=faces3';
+import { createVillageHead } from './village-character-head.js?v=faces3';
 
 const DATA_URL = "data/creatures.csv";
 const WORLD_RADIUS_X = 25;
@@ -237,18 +240,13 @@ function buildWorld() {
 
   const water = addMesh(
     new THREE.CylinderGeometry(90, 90, 0.7, 96),
-    new THREE.MeshPhysicalMaterial({
-      color: 0x65bbbe,
-      roughness: 0.38,
-      metalness: 0.05,
-      transparent: true,
-      opacity: 0.9,
-    }),
+    lagoon(),
     0,
     -0.25,
     0,
   );
   water.receiveShadow = true;
+  water.castShadow = false;
 
   buildTerrain();
   buildRiver();
@@ -262,20 +260,20 @@ function buildWorld() {
 }
 
 function buildTerrain() {
-  const geometry = new THREE.PlaneGeometry(50,44,100,88);
+  const geometry = new THREE.PlaneGeometry(51,45,180,160);
   geometry.rotateX(-Math.PI/2);
   const positions=geometry.attributes.position, colors=[];
-  const grass=new THREE.Color(0x93bf79), north=new THREE.Color(0x749e79), sand=new THREE.Color(0xe9d5a4);
+  const grass=new THREE.Color(0x91c954), north=new THREE.Color(0x53a563), sand=new THREE.Color(0xffd597);
   for(let i=0;i<positions.count;i++) {
     const x=positions.getX(i), z=positions.getZ(i), radius=Math.hypot(x/25,z/22);
-    positions.setY(i,radius>1 ? -0.65 : terrainHeight(x,z)+0.55);
+    positions.setY(i,terrainHeight(x,z)+.55-THREE.MathUtils.smoothstep(radius,.984,1.017)*1.1);
     const c=grass.clone().lerp(north,THREE.MathUtils.smoothstep(-z,6,18));
-    c.lerp(sand,Math.max(THREE.MathUtils.smoothstep(radius,0.85,0.98),THREE.MathUtils.smoothstep(x,7,17)*(1-THREE.MathUtils.smoothstep(z,9,13))));
-    c.multiplyScalar(0.98+Math.sin(x*1.1+z*0.7)*0.018);
+    c.lerp(sand,Math.max(THREE.MathUtils.smoothstep(radius+.015*Math.sin(x*1.22+z*.31),.847,.909),THREE.MathUtils.smoothstep(x+Math.sin(z*1.22)*.62,10,13)*(1-THREE.MathUtils.smoothstep(z,9,13))));
+    c.multiplyScalar(1.02+Math.sin(x*1.1+z*.7)*.043+Math.cos(z*1.93-x)*.035);
     colors.push(c.r,c.g,c.b);
   }
   geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geometry.computeVertexNormals();
-  const terrain=addMesh(geometry,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1}),0,0,0);terrain.castShadow=false;
+  const terrain=addMesh(geometry,terrainMaterial(seededNoise),0,0,0);terrain.castShadow=false;
   buildPaths();
 }
 
@@ -284,35 +282,60 @@ function buildPaths() {
   for(const trail of trails) {
     const curve=new THREE.CatmullRomCurve3(trail.map(([x,z])=>new THREE.Vector3(x,0,z)));
     const points=curve.getPoints(90),vertices=[],indices=[];
-    points.forEach((p,i)=>{const tangent=curve.getTangent(i/90);const side=new THREE.Vector3(-tangent.z,0,tangent.x).multiplyScalar(0.72);for(const sign of [-1,1]){const x=p.x+side.x*sign,z=p.z+side.z*sign;vertices.push(x,groundHeight(x,z)+0.57,z);}if(i<90){const a=i*2;indices.push(a,a+2,a+1,a+1,a+2,a+3);}});
+    points.forEach((p,i)=>{const tangent=curve.getTangent(i/90);const side=new THREE.Vector3(-tangent.z,0,tangent.x).multiplyScalar(0.72);for(const sign of [-1,1]){const x=p.x+side.x*sign,z=p.z+side.z*sign;vertices.push(x,terrainHeight(x,z)+0.57,z);}if(i<90){const a=i*2;indices.push(a,a+2,a+1,a+1,a+2,a+3);}});
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));g.setIndex(indices);g.computeVertexNormals();
-    const path=addMesh(g,material(0xe4cc9e),0,0,0);path.castShadow=false;path.material.side=THREE.DoubleSide;
+    const path=addMesh(g,material(0xedbc76),0,0,0);path.castShadow=false;path.material.side=THREE.DoubleSide;
   }
 }
 
 function buildRiver() {
-  const vertices=[], indices=[];
+  // Follow the terrain across the river as well as down its length. Pale
+  // shallows soften the banks and keep the crossing free of sharp seams.
+  const vertices=[], indices=[], colors=[],cols=10;
+  const shallows=new THREE.Color(0xa9e5bb),deep=new THREE.Color(0x2fb5c3);
   for(let i=0;i<=100;i++) {
-    const z=-7+i*0.18, x=-11+Math.sin(z*0.42)*1.25;
+    const z=-7+i*.18, x=-11+Math.sin(z*.42)*1.25;
     const width=1.5*Math.sqrt(Math.max(0,Math.min(1,i/9,(100-i)/9)));
-    for(const side of [-1,1]) {
-      const px=x+side*width;
-      vertices.push(px,terrainHeight(px,z)+0.59,z);
+    for(let j=0;j<=cols;j++) {
+      const t=j/cols*2-1,px=x+t*width;
+      vertices.push(px,terrainHeight(px,z)+.602,z);
+      const color=deep.clone().lerp(shallows,Math.pow(Math.abs(t),5)*.81+.07*Math.sin(6*z+j));
+      colors.push(color.r,color.g,color.b);
+      if(i<100 && j<cols) {
+        const a=i*(cols+1)+j;
+        indices.push(a,a+cols+1,a+1,a+1,a+cols+1,a+cols+2);
+      }
     }
-    if(i<100) {const a=i*2;indices.push(a,a+1,a+2,a+1,a+3,a+2);}
   }
   const geometry=new THREE.BufferGeometry();
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+  geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
   geometry.setIndex(indices);geometry.computeVertexNormals();
-  const river=addMesh(geometry,new THREE.MeshStandardMaterial({color:0x78c5c5,roughness:0.3,side:THREE.DoubleSide}),0,0,0);
+  const river=addMesh(geometry,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.44}),0,0,0);
   river.castShadow=false;
+  for(const z of [-2.3,-1.8,4.6,5.2,7.9,8.3,8.6]) {
+    const x=-11+Math.sin(z*.42)*1.25+Math.sign(Math.sin(z))*1.01;
+    const y=terrainHeight(x,z)+.63;
+    const pad=addMesh(new THREE.CircleGeometry(.25,24,z,5.84),material(0x539955),x,y,z);
+    pad.rotation.x=-Math.PI/2;
+    if(z===-1.8||z===5.2||z===8.3){
+      for(let i=0;i<5;i++) {
+        const a=i*2*Math.PI/5;
+        const petal=addMesh(new THREE.SphereGeometry(.085,10,8),material(0xff95ac),x+Math.sin(a)*.083,y+.06,z+Math.cos(a)*.083);
+        petal.scale.y=1.45;
+      }
+    }
+  }
   [-5,1].forEach(z=>{
     const x=-11+Math.sin(z*0.42)*1.25, y=terrainHeight(x,z)+0.67;
     const wood=material(0xb99467),rail=material(0x8c6d4f);
-    for(let i=0;i<11;i++) addMesh(new THREE.BoxGeometry(0.34,0.13,2),wood,x+(i-5)*0.34,y,z);
+    for(let i=0;i<11;i++) addMesh(roundedBox(.335,.13,2,.04),i%2?wood:material(0xd7a269),x+(i-5)*0.34,y,z);
     for(const side of [-1,1]) {
-      addMesh(new THREE.BoxGeometry(3.9,0.1,0.1),rail,x,y+0.66,z+side*0.95);
-      for(const offset of [-1.6,0,1.6]) addMesh(new THREE.CylinderGeometry(0.065,0.08,0.85,8),rail,x+offset,y+0.32,z+side*0.95);
+      addMesh(roundedBox(3.9,.126,.126,.05),rail,x,y+0.66,z+side*0.95);
+      for(const offset of [-1.6,0,1.6]) {
+        addMesh(new THREE.CylinderGeometry(.093,.107,.85,12),rail,x+offset,y+.32,z+side*.95);
+        addMesh(new THREE.SphereGeometry(.127,12,10),material(0xf3ad3c),x+offset,y+.78,z+side*.95);
+      }
     }
   });
 }
@@ -327,23 +350,34 @@ function createTree(x, z, kind = "round", scale = 1) {
     for(let level=0;level<3;level++) {
       const r=(1.12-level*0.23)*scale;
       const profile=[[0,0],[r*0.84,0],[r,0.08*scale],[r*0.92,0.21*scale],[r*0.5,0.78*scale],[r*0.18,1.28*scale],[0,1.55*scale]];
-      addMesh(new THREE.LatheGeometry(profile.map(([x,y])=>new THREE.Vector2(x,y)),24),material([0x54866a,0x639774,0x79a781][level]),0,(0.7+level*0.62)*scale,0,tree);
+      addMesh(new THREE.LatheGeometry(profile.map(([x,y])=>new THREE.Vector2(x,y)),24),material([0x237863,0x339261,0x61ac64][level]),0,(0.7+level*0.62)*scale,0,tree);
     }
   } else {
     addMesh(new THREE.CylinderGeometry(0.16*scale,0.24*scale,1.6*scale,16),material(0x987652),0,0.8*scale,0,tree);
     [[0,2.35,0,1.2],[-0.65,1.98,0.18,0.87],[0.65,2.14,0.08,0.88],[0,2,-0.6,0.9]].forEach(([a,b,c,r],i)=>{
-      const crown=addMesh(new THREE.SphereGeometry(r*scale,24,16),material([0x70a76c,0x64965b,0x87b675,0x6ba371][i]),a*scale,b*scale,c*scale,tree);crown.scale.y=0.9;
+      const crown=addMesh(new THREE.SphereGeometry(r*scale,24,16),material([0x70b448,0x419950,0x9cca49,0x529c49][i]),a*scale,b*scale,c*scale,tree);crown.scale.y=0.9;
     });
-    if(seededNoise(x,z)>0.5) for(const side of [-1,1]) addMesh(new THREE.SphereGeometry(0.16*scale,10,8),material(0xf0b752),side*0.62*scale,1.77*scale,0.67*scale,tree);
+    if(seededNoise(x,z)>0.5) for(const side of [-1,1]) addMesh(new THREE.SphereGeometry(0.16*scale,10,8),material(0xfc862a),side*0.62*scale,1.77*scale,0.67*scale,tree);
   }
 
+  if(kind==="round") {
+    // Rounded clusters catch the sun along the top and sides.
+    for(let i=0;i<6;i++) {
+      const a=i*Math.PI/3+seededNoise(x,z);
+      const r=(.36+seededNoise(i,x)*.24)*scale;
+      const leaf=addMesh(new THREE.SphereGeometry(r,14,12),material([0x7bbc45,0x5aae48,0x9acc50][i%3]),
+        Math.cos(a)*.87*scale,(2.52+.22*Math.sin(i+x))*scale,Math.sin(a)*.87*scale,tree);
+      leaf.scale.y=.85;
+    }
+  }
+  soften(tree);
   tree.position.set(x, y, z);
   scene.add(tree);
   obstacles.push({x,z,radius:0.27*scale});
 }
 
 function createRock(x, z, color = 0x8b877c, scale = 1) {
-  const rock = addMesh(new THREE.DodecahedronGeometry(0.52 * scale, 0), material(color), x, groundHeight(x, z) + 0.8 * scale, z);
+  const rock = addMesh(new THREE.DodecahedronGeometry(0.52 * scale, 1), material(color), x, groundHeight(x, z) + 0.8 * scale, z);
   rock.scale.y = 0.75;
   rock.rotation.y = seededNoise(x, z) * Math.PI;
 }
@@ -352,7 +386,10 @@ function createLantern(x, z) {
   const y = groundHeight(x, z) + 0.62;
   const lantern = new THREE.Group();
   addMesh(new THREE.CylinderGeometry(0.07, 0.1, 1.05, 6), material(0x3b2b27), 0, 0.52, 0, lantern);
-  const glow = addMesh(new THREE.BoxGeometry(0.32, 0.42, 0.32), material(0xffbf3d), 0, 1.05, 0, lantern);
+  const glow = addMesh(new THREE.SphereGeometry(.245,16,12), material(0xffbf3d), 0, 1.05, 0, lantern);
+  glow.scale.y=1.18;
+  for(const y of [.805,1.305]) addMesh(new THREE.CylinderGeometry(.135,.152,.085,16),material(0x8e4231),0,y,0,lantern);
+  addMesh(new THREE.ConeGeometry(.28,.16,16),material(0xbd4735),0,1.4,0,lantern);
   glow.material.emissive = new THREE.Color(0xff8a1d);
   glow.material.emissiveIntensity = 1.2;
   lantern.position.set(x, y, z);
@@ -386,9 +423,9 @@ function createTempleComplex(x, z, scale = 1) {
   const gold = material(0xf2c34b);
   const jade = material(0x247c69);
 
-  addMesh(new THREE.BoxGeometry(7.4, 0.42, 5.2), material(0xd9b368), 0, 0.21, 0, temple);
-  addMesh(new THREE.BoxGeometry(5.3, 0.35, 3.6), material(0xf4d681), -0.7, 0.55, 0, temple);
-  addMesh(new THREE.BoxGeometry(4.7, 1.65, 3), ivory, -0.7, 1.55, -0.1, temple);
+  addMesh(roundedBox(7.4, 0.42, 5.2), material(0xd9b368), 0, 0.21, 0, temple);
+  addMesh(roundedBox(5.3, 0.35, 3.6), material(0xf4d681), -0.7, 0.55, 0, temple);
+  addMesh(roundedBox(4.7, 1.65, 3), ivory, -0.7, 1.55, -0.1, temple);
 
   [-2.55, -1.55, 0.15, 1.15].forEach((columnX) => {
     [-1.42, 1.22].forEach((columnZ) => {
@@ -397,23 +434,11 @@ function createTempleComplex(x, z, scale = 1) {
     });
   });
 
-  const roofLower = addMesh(new THREE.ConeGeometry(3.65, 1.2, 4), red, -0.7, 2.92, -0.1, temple);
-  roofLower.rotation.y = Math.PI / 4;
-  roofLower.scale.z = 0.76;
-  const roofUpper = addMesh(new THREE.ConeGeometry(2.75, 0.95, 4), gold, -0.7, 3.42, -0.1, temple);
-  roofUpper.rotation.y = Math.PI / 4;
-  roofUpper.scale.z = 0.72;
-
-  [-3.25, 1.85].forEach((finialX) => {
-    [-1.42, 1.22].forEach((finialZ) => {
-      const finial = addMesh(new THREE.ConeGeometry(0.12, 0.95, 6), gold, finialX, 3.4, finialZ, temple);
-      finial.rotation.z = finialX < 0 ? -0.42 : 0.42;
-    });
-  });
+  templeRoof(temple);
 
   for (let step = 0; step < 3; step += 1) {
     addMesh(
-      new THREE.BoxGeometry(2.15 - step * 0.28, 0.18, 0.55),
+      roundedBox(2.15 - step * 0.28, 0.18, 0.55),
       material(0xe2c58e),
       -0.7,
       0.1 + step * 0.18,
@@ -442,13 +467,13 @@ function createPier() {
   for (let index = 0; index < 11; index += 1) {
     const x = 15 + index * 1.02;
     const z = 7 + index * 0.245;
-    const deck = addMesh(new THREE.BoxGeometry(1.08, 0.28, 2.25), wood, x, 0.48, z, pier);
+    const deck = addMesh(roundedBox(1.045,.28,2.25), wood, x, 0.48, z, pier);
     deck.rotation.y = -angle;
     [-0.88, 0.88].forEach((side) => {
       addMesh(new THREE.CylinderGeometry(0.09, 0.12, 1.2, 6), darkWood, x, -0.02, z + side, pier);
     });
     if (index % 3 === 0) {
-      const lamp = addMesh(new THREE.BoxGeometry(0.26, 0.34, 0.26), gold, x, 1.45, z - 0.88, pier);
+      const lamp = addMesh(new THREE.SphereGeometry(.185,16,10), gold, x, 1.45, z - 0.88, pier);
       lamp.material.emissive = new THREE.Color(0xf08b22);
       lamp.material.emissiveIntensity = 1.1;
       addMesh(new THREE.CylinderGeometry(0.045, 0.06, 0.9, 6), darkWood, x, 0.9, z - 0.88, pier);
@@ -488,7 +513,7 @@ function addEnvironmentDetails() {
   }
 
   [
-    [-4, 1], [-7, 0], [-12, -7], [-10, -11],
+    [-3.5, .1], [-6.4, -1.9], [-12, -7], [-10, -11],
     [3, 3], [7, 4], [11, 5], [2, 8],
     [5, 11], [8, 14], [12, 15],
   ].forEach(([x, z]) => createLantern(x, z));
@@ -499,13 +524,18 @@ function addEnvironmentDetails() {
   createMountMeru();
 
   const trailArch = new THREE.Group();
-  addMesh(new THREE.BoxGeometry(0.42, 3.1, 0.42), material(0xf0b933), -1.35, 1.55, 0, trailArch);
-  addMesh(new THREE.BoxGeometry(0.42, 3.1, 0.42), material(0xf0b933), 1.35, 1.55, 0, trailArch);
-  const lowerRoof = addMesh(new THREE.BoxGeometry(3.7, 0.34, 0.75), material(0xc83f32), 0, 2.75, 0, trailArch);
-  lowerRoof.rotation.z = -0.03;
-  addMesh(new THREE.BoxGeometry(2.7, 0.25, 0.9), material(0xf0b933), 0, 3.08, 0, trailArch);
-  addMesh(new THREE.ConeGeometry(0.24, 0.8, 6), material(0xf5d368), -1.35, 3.33, 0, trailArch);
-  addMesh(new THREE.ConeGeometry(0.24, 0.8, 6), material(0xf5d368), 1.35, 3.33, 0, trailArch);
+  const trim=material(0xf5b635);
+  for(const side of [-1,1]) {
+    addMesh(new THREE.CylinderGeometry(.167,.22,3.08,16),material(0xb94027),side*1.35,1.54,0,trailArch);
+    for(const h of [.2,2.56]) addMesh(new THREE.CylinderGeometry(.255,.27,.22,16),trim,side*1.35,h,0,trailArch);
+    addMesh(new THREE.SphereGeometry(.185,16,12),trim,side*1.35,3.29,0,trailArch);
+  }
+  addMesh(roundedBox(3.7,.25,.75),trim,0,2.76,0,trailArch);
+  addMesh(roundedBox(3.9,.21,.86),material(0x1d7766),0,2.95,0,trailArch);
+  addMesh(roundedBox(3.3,.17,.64),material(0xb94027),0,3.13,0,trailArch);
+  const crest=addMesh(roundedBox(.54,.54,.19),trim,0,2.94,.44,trailArch);
+  crest.rotation.z=Math.PI/4;
+  addMesh(new THREE.SphereGeometry(.15,16,12),material(0x258775),0,2.94,.57,trailArch);
   trailArch.position.set(-3, groundHeight(-3, -7) + 0.6, -7);
   scene.add(trailArch);
 }
@@ -514,46 +544,16 @@ function createMountMeru() {
   // Mount Meru reimagined with a cute Fuji-inspired silhouette, as requested.
   const group = new THREE.Group();group.name = 'Mount Meru — cosmic mountain';
   group.position.set(12,groundHeight(12,-13)+0.55,-13);scene.add(group);
-  const profile=[[4.15,0],[4.05,0.18],[3.65,0.7],[3.1,1.5],[2.55,2.5],[1.98,3.55],[1.4,4.65],[0.96,5.5],[0.65,5.95],[0.35,6.1],[0,6.1]];
-  addMesh(new THREE.LatheGeometry(profile.map(([r,y])=>new THREE.Vector2(r,y)),64),material(0xc5a078),0,0,0,group);
-  // A rounded snow cap with a gently scalloped hem, rather than a temple spire.
-  const vertices=[],indices=[],segments=64,bands=12;
-  for(let band=0;band<=bands;band++) {
-    for(let i=0;i<=segments;i++) {
-      const angle=i/segments*Math.PI*2;
-      const hem=4.12+Math.sin(angle*5)*0.19+Math.cos(angle*3)*0.12;
-      const y=hem+(6.12-hem)*band/bands;
-      let radius=0;
-      for(let j=0;j<profile.length-1;j++) if(y>=profile[j][1]&&y<=profile[j+1][1]) {
-        const t=(y-profile[j][1])/(profile[j+1][1]-profile[j][1]);
-        radius=profile[j][0]+(profile[j+1][0]-profile[j][0])*t;break;
-      }
-      radius+=band===bands?0:0.035;
-      vertices.push(Math.sin(angle)*radius,y,Math.cos(angle)*radius);
-      if(band<bands&&i<segments) {const n=band*(segments+1)+i;indices.push(n,n+1,n+segments+1,n+1,n+segments+2,n+segments+1);}
-    }
-  }
-  const snow=new THREE.BufferGeometry();snow.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));snow.setIndex(indices);snow.computeVertexNormals();
-  addMesh(snow,new THREE.MeshStandardMaterial({color:0xfff7e6,roughness:0.9,side:THREE.DoubleSide}),0,0,0,group);
-  const summit=addMesh(new THREE.SphereGeometry(1,24,16),material(0xfff7e6),0,5.98,0,group);summit.scale.set(0.62,0.2,0.62);
-  const face=new THREE.Group();face.position.set(1.92,2.55,1.92);face.rotation.y=Math.PI/4;group.add(face);
-  for(const side of [-1,1]) {
-    const eye=addMesh(new THREE.SphereGeometry(1,16,12),material(0x344b59),side*0.4,0.1,0,face);eye.scale.set(0.09,0.14,0.055);
-    const shine=addMesh(new THREE.SphereGeometry(0.027,8,8),material(0xffffff),side*0.4-0.018,0.15,0.05,face);
-    const blush=addMesh(new THREE.SphereGeometry(1,16,12),material(0xe9a8ac),side*0.65,-0.1,-0.015,face);blush.scale.set(0.16,0.075,0.035);
-  }
-  const smile=new THREE.CatmullRomCurve3([new THREE.Vector3(-0.15,-0.08,0.06),new THREE.Vector3(0,-0.17,0.09),new THREE.Vector3(0.15,-0.08,0.06)]);
-  addMesh(new THREE.TubeGeometry(smile,16,0.023,8,false),material(0x344b59),0,0,0,face);
-  face.traverse(part=>{if(part.isMesh) part.castShadow=false;});
+  sculptMountain(group);
   obstacles.push({x:12,z:-13,radius:4.2});
   // A readable landmark sign at the accessible southern foothill.
   const canvas=document.createElement('canvas');canvas.width=768;canvas.height=192;
-  const ctx=canvas.getContext('2d');ctx.fillStyle='#fff1ce';ctx.fillRect(0,0,768,192);
-  ctx.strokeStyle='#b68a3f';ctx.lineWidth=12;ctx.strokeRect(6,6,756,180);
-  ctx.textAlign='center';ctx.fillStyle='#4c493c';ctx.font='bold 56px sans-serif';ctx.fillText('MOUNT MERU',384,80);
-  ctx.font='28px sans-serif';ctx.fillText('Crystal, thunder & a cosmic mountain',384,135);
+  const ctx=canvas.getContext('2d');ctx.fillStyle='#fff2cb';ctx.beginPath();ctx.roundRect(8,8,752,176,86);ctx.fill();
+  ctx.strokeStyle='#b68a3f';ctx.lineWidth=12;ctx.stroke();
+  ctx.textAlign='center';ctx.fillStyle='#784327';ctx.font='900 76px Nunito, sans-serif';ctx.fillText('Mount Meru',384,122);
+
   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
-  const sign=new THREE.Sprite(new THREE.SpriteMaterial({map:texture}));sign.position.set(12,groundHeight(12,-8.3)+2,-8.3);sign.scale.set(5,1.25,1);scene.add(sign);
+  const sign=new THREE.Sprite(new THREE.SpriteMaterial({map:texture}));sign.position.set(12,groundHeight(12,-8.3)+2,-8.3);sign.scale.set(3.4,.85,1);scene.add(sign);
   [ [7,-5],[9,-6],[15,-8],[7,-11] ].forEach(([x,z])=>createLantern(x,z));
 }
 
@@ -601,7 +601,7 @@ function createPlayer() {
   createLimb(-0.55, 0.95, skin);
   createLimb(0.55, 0.95, skin);
 
-  const scarf = addMesh(new THREE.BoxGeometry(0.7, 0.17, 0.58), material(0xe84e45), 0, 1.08, 0, group);
+  const scarf = addMesh(roundedBox(0.7, 0.17, 0.58), material(0xe84e45), 0, 1.08, 0, group);
   scarf.rotation.z = 0.05;
   const straw=material(0xe7cb8f);
   addMesh(new THREE.CylinderGeometry(0.8,0.8,0.075,32),straw,0,1.95,0,group);
@@ -609,6 +609,7 @@ function createPlayer() {
   addMesh(new THREE.CylinderGeometry(0.545,0.56,0.12,24),material(0x648b79),0,2.01,0,group);
   addOrb(group,0xaf7756,[0,0.62,-0.4],[0.65,0.7,0.4],2);
   [-0.22,0.22].forEach(x=>addCapsule(group,0xae7653,[x,0.8,-0.21],0.045,0.62));
+  soften(group);
   group.scale.setScalar(0.95);
   return group;
 }
@@ -912,7 +913,6 @@ function saveCharacterStyle(style) {
 function disposeCharacterModel(model) {
   const textures=new Set(),materials=new Set(),geometries=new Set();
   model.traverse((child) => {
-    for(const key of ['openFaceTexture','closedFaceTexture']) if(child.userData[key]) textures.add(child.userData[key]);
     if (!child.isMesh) return;
     if(child.geometry) geometries.add(child.geometry);
     for(const mat of Array.isArray(child.material)?child.material:[child.material]) if(mat){materials.add(mat);if(mat.map)textures.add(mat.map);}
@@ -1019,6 +1019,17 @@ async function addCreatureModels() {
   });
 }
 
+const zoomButton = document.querySelector("#zoom-button");
+function toggleZoom() {
+  if (!state.started || CAST_PREVIEW || document.querySelector("dialog[open]")) return;
+  const close = camera.zoom === 1;
+  camera.zoom = close ? 1.75 : 1;
+  camera.updateProjectionMatrix();
+  zoomButton.setAttribute("aria-pressed", String(close));
+  zoomButton.title = close ? "Wide view (Z)" : "Close-up view (Z)";
+}
+zoomButton.addEventListener("click", toggleZoom);
+
 function setCameraSize() {
   const aspect = window.innerWidth / window.innerHeight;
   const viewHeight = CAST_PREVIEW ? 29 : aspect < 0.8 ? 24 : aspect < 1.35 ? 22 : 21;
@@ -1071,7 +1082,7 @@ function updatePlayer(delta, elapsed) {
 }
 
 function updateCamera(delta) {
-  const target = CAST_PREVIEW ? new THREE.Vector3(0,1.5,-2.75) : new THREE.Vector3(player.position.x, player.position.y + 0.4, player.position.z);
+  const target = CAST_PREVIEW ? new THREE.Vector3(0,1.5,-2.75) : new THREE.Vector3(player.position.x, player.position.y + (camera.zoom > 1 ? 1.16 : .4), player.position.z);
   const desired = target.clone().add(CAST_PREVIEW ? new THREE.Vector3(0,24,24) : new THREE.Vector3(17, 19, 17));
   camera.position.lerp(desired, 1 - Math.pow(0.001, delta));
   camera.lookAt(target);
@@ -1147,59 +1158,8 @@ function openLegend(creature) {
   state.keys.clear(); state.touch.clear();
   ui.found.textContent = state.found.size;
 
-  const stats = [
-    ["Charm", creature.stat_charm],
-    ["Mystic", creature.stat_mystic],
-    ["Courage", creature.stat_courage],
-    ["Chaos", creature.stat_chaos],
-  ];
-  const powers = [creature.power_1, creature.power_2, creature.power_3].filter(Boolean);
-
-  ui.dialogContent.innerHTML = `
-    <section class="legend-hero">
-      <div class="legend-image-wrap">
-        <img class="legend-image" src="${creature.image}" alt="${creature.name_en}">
-      </div>
-      <div>
-        <span class="legend-number">MY-${creature.number} · ${first ? 'New encounter' : 'Welcome back'}</span>
-        <h2>${creature.name_en}</h2>
-        <p class="legend-thai">${creature.name_th}</p>
-        <div class="legend-tags">
-          <span>${creature.type}</span>
-          <span>${creature.element}</span>
-          <span>${creature.region}</span>
-        </div>
-      </div>
-    </section>
-    <section class="legend-body">
-      <div>
-        <h3>Origin story</h3>
-        <p class="legend-story">${creature.origin_story}</p>
-        <div class="legend-facts">
-          <div class="legend-fact"><span>Home turf</span><strong>${creature.locality}</strong></div>
-          <div class="legend-fact"><span>Lore age</span><strong>${creature.lore_age}</strong></div>
-          <div class="legend-fact"><span>Estimated height</span><strong>${creature.height_estimate}</strong></div>
-          <div class="legend-fact"><span>Estimated weight</span><strong>${creature.weight_estimate}</strong></div>
-        </div>
-      </div>
-      <div>
-        <h3>Folklore stats</h3>
-        <div class="legend-stats">
-          ${stats.map(([label, value]) => `
-            <div class="legend-stat">
-              <span>${label}</span>
-              <span class="legend-track"><span class="legend-fill" style="width: ${value}%"></span></span>
-              <strong>${value}</strong>
-            </div>
-          `).join("")}
-        </div>
-        <ul class="power-list">
-          ${powers.map((power) => `<li>✦ ${power}</li>`).join("")}
-        </ul>
-      </div>
-    </section>
-  `;
-
+  ui.dialogContent.innerHTML = legendCard(creature, first ? "New encounter" : "Welcome back");
+  ui.dialog.scrollTop = 0;
   islandLife.encounter(creature, first);
   if (!ui.dialog.open) ui.dialog.showModal();
 }
@@ -1357,6 +1317,7 @@ function bindControls() {
     if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", "e", "r", "escape"].includes(key)) {
       event.preventDefault();
     }
+    if(key === "z" && !event.repeat) toggleZoom();
     state.keys.add(key);
     if (key === "e" && !event.repeat && state.nearby) openLegend(state.nearby);
     if (key === "r" && !ui.dialog.open && !ui.helpDialog.open && !islandLife?.isPaused()) resetPlayer();

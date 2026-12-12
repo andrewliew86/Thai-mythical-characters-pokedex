@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createVillageHead } from './village-character-head.js?v=20261031-2';
+import { createVillageHead, poseHead } from './village-character-head.js?v=faces3';
 
 // Approved Mekhala model, shared by the island and the design review.
 export function createMekhalaRedesign() {
@@ -44,11 +44,24 @@ export function createMekhalaRedesign() {
     oval(skin,[0,-0.51,0.025],[0.085,0.10,0.075],arm);
     const bracelet=add(new THREE.TorusGeometry(0.076,0.014,8,32),gold,[0,-0.44,0.01],[1,1,1],arm);bracelet.rotation.x=Math.PI/2;
   }
-  root.add(createVillageHead());
+  const head=createVillageHead({hairColor:hair,skin,width:.086,height:.098,smile:21,spacing:.234,brow:.71});
+  head.scale.set(1.285,1.26,1.29);
+  poseHead(head,2.025,.105);
+  root.add(head);
+  for(let i=0;i<7;i++) {
+    const a=i*Math.PI*2/7;
+    oval(gold,[-.59+.11*Math.sin(a),2.39+.11*Math.cos(a),.582],[.065,.098,.052]).rotation.z=-a;
+  }
+  oval(0xffedd1,[-.59,2.39,.641],[.073,.073,.06]);
+  for(let i=0;i<8;i++) {
+    const a=Math.PI*i/7;
+    oval(0xffedce,[-.59+.12*Math.cos(a),2.32-.155*Math.sin(a),.57],[.028,.028,.028]);
+  }
+  oval(0xffedce,[-.59,2.102,.57],[.046,.059,.046]);
   line(gold,[[-0.25,1.36,0.15],[-0.10,1.22,0.235],[0.20,0.95,0.19]],0.035);
   oval(gold,[0,0.88,0.205],[0.062,0.075,0.022]);oval(0x91d7cc,[0,0.89,0.226],[0.034,0.045,0.014]);
   // Crystal sits just above the raised hand, as her recognizable story accessory.
-  const crystal=add(new THREE.IcosahedronGeometry(0.17,0),0xb8ecf0,[0.76,1.18,0.04]);
+  const crystal=add(new THREE.IcosahedronGeometry(0.18,0),0xb8ecf0,[0.85,1.22,0.14]);
   crystal.material=new THREE.MeshStandardMaterial({color:0xb8edf3,emissive:0x3ca4bb,emissiveIntensity:0.24,metalness:0.12,roughness:0.24});
   root.name='Mekhala village-style review prototype';return root;
 }

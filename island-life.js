@@ -45,7 +45,7 @@ export function createIslandLife({ THREE, scene, state, player, groundHeight, is
     $('journal-content').innerHTML = `<p class="journal-intro">A pocketful of little wonders. Collect along the trails, meet the island’s legends, and bring each one a thoughtful gift.</p>
       <div class="bag-grid">${Object.entries(ITEMS).map(([key, name]) => `<div><span>${{mango:'🥭',lotus:'✿',shell:'🐚'}[key]}</span><strong>${progress.bag[key]}</strong><small>${name}</small></div>`).join('')}</div>
       <h3>Island friendships <span>${progress.gifts.length} / ${state.creatures.length}</span></h3>
-      <div class="friend-list">${state.creatures.map(c => `<div><span>${progress.gifts.includes(c.id) ? '♥' : state.found.has(c.id) ? '♡' : '·'}</span><div><strong>${c.name_en}</strong><small>${progress.gifts.includes(c.id) ? 'A new island friend' : state.found.has(c.id) ? 'Would love a ' + ITEMS[REQUESTS[c.id][0]].toLowerCase() : 'Meet in ' + c.region}</small></div></div>`).join('')}</div>
+      <div class="friend-list">${state.creatures.map(c => `<div><img src="${c.image}" alt="" width="40" height="44"><span>${progress.gifts.includes(c.id) ? '♥' : state.found.has(c.id) ? '♡' : '·'}</span><div><strong>${c.name_en}</strong><small>${progress.gifts.includes(c.id) ? 'A new island friend' : state.found.has(c.id) ? 'Would love a ' + ITEMS[REQUESTS[c.id][0]].toLowerCase() : 'Meet in ' + c.region}</small></div></div>`).join('')}</div>
       <p class="journal-intro">${progress.gifts.length === state.creatures.length ? '✦ Island friend! Your kindness has reached every corner of the island.' : 'Make a friend of every legend to earn the Island Friend keepsake.'} Fruit, flowers, and shells return after two minutes.</p>`;
   }
   function openJournal() {
@@ -102,17 +102,26 @@ export function createIslandLife({ THREE, scene, state, player, groundHeight, is
 
   // Low-cost meadow flowers: two instanced draws for hundreds of petals and centers.
   const count = 420, dummy = new THREE.Object3D();
-  const petals = new THREE.InstancedMesh(orbGeometry, mat(0xffffff), count);
+  const petals = new THREE.InstancedMesh(orbGeometry, mat(0xffffff), count*5);
   const centers = new THREE.InstancedMesh(orbGeometry, mat(0xf9d778), count);
   let used = 0;
   for (let i = 0; i < 900 && used < count; i++) {
     const x = noise(i, 33)*46-23, z = noise(i, 41)*40-20;
     if (!isOnIsland(x,z) || (x > 8 && z < 10) || Math.abs(x+11) < 2 || Math.abs(z-3) < 1.1) continue;
-    dummy.position.set(x, groundHeight(x,z)+0.66, z); dummy.scale.set(0.15,0.045,0.15); dummy.updateMatrix(); petals.setMatrixAt(used,dummy.matrix);
-    petals.setColorAt(used,new THREE.Color([0xfff3cc,0xf3a6b2,0xd5c8ed][i%3]));
-    dummy.position.y += 0.04; dummy.scale.setScalar(0.05); dummy.updateMatrix(); centers.setMatrixAt(used,dummy.matrix); used++;
+    const color=new THREE.Color([0xfff8d8,0xff778a,0xc99bec,0xffbd43][i%4]);
+    const y=groundHeight(x,z)+.63, size=.78+noise(i,17)*.55;
+    for(let petal=0;petal<5;petal++) {
+      const a=i+petal*Math.PI*2/5;
+      dummy.position.set(x+Math.cos(a)*.113*size,y,z+Math.sin(a)*.113*size);
+      dummy.scale.set(.108*size,.041,.078*size);
+      dummy.rotation.y=-a;dummy.updateMatrix();
+      petals.setMatrixAt(used*5+petal,dummy.matrix);
+      petals.setColorAt(used*5+petal,color);
+    }
+    dummy.position.set(x,y+.038,z);
+    dummy.scale.setScalar(.077*size);dummy.updateMatrix();centers.setMatrixAt(used++,dummy.matrix);
   }
-  petals.count = centers.count = used; scene.add(petals,centers);
+  petals.count=used*5;centers.count=used;scene.add(petals,centers);
   for (let i=0;i<12;i++) {
     const group = new THREE.Group();
     const wings = [-1,1].map(side => orb(group, i%2 ? 0xffe6a0 : 0xf2b3c8, side*0.12,0,0,0.13,0.025,0.18));

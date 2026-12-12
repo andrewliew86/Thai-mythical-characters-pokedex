@@ -1,139 +1,316 @@
 import * as THREE from 'three';
+import { soften } from './soft-finish.js';
 
-// Shared approved facial proportions, relaxed eyes and sculpted strand-shaded hair.
-// Each instance owns its materials/textures so style switching can dispose safely.
-export function createVillageHead({skin=0xe8ad83,hairColor=0x29292e,hairStyle='bob',long=false,bald=false,calm=false,monkey=false,lashes=true,earrings=true,irisColor='#315d72'}={}) {
-  const root=new THREE.Group();
-  const gold=0xd7aa55;
-  const material = color => new THREE.MeshStandardMaterial({color, roughness:0.82});
-  const mats = new Map();
-  function add(geometry, color, p=[0,0,0], scale=[1,1,1], parent=root) {
-    if (!mats.has(color)) mats.set(color, material(color));
-    const m = new THREE.Mesh(geometry, mats.get(color));
-    m.position.set(...p); m.scale.set(...scale); m.castShadow=true; m.receiveShadow=true; parent.add(m); return m;
+const centre = 1.96;
+const radius = .535;
+// Round forehead, full cheeks and a softly flattened chin. The eye patches
+// use this same profile so their edges follow the face even during blinks.
+function section(y) {
+  const h = y / radius;
+  return Math.sqrt(Math.max(0, 1 - h*h)) * (1 + .44 * Math.min(h, 0)**2);
+}
+function depth(x,y) {
+  return .49 * Math.sqrt(Math.max(0, section(y)**2 - (x/.56)**2));
+}
+
+function texture(canvas) {
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 4;
+  return map;
+}
+
+function paintFace({skin, monkey, calm, lashes, ogre, brow, smile, spacing, eyeY}) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024; canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+  ctx.translate(512, 256);
+  ctx.fillStyle = '#' + new THREE.Color(monkey ? 0xfff2df : skin).getHexString();
+  ctx.fillRect(-512,-256,1024,512);
+  function arc(x,y,cx,cy,ex,ey,color,width) {
+    ctx.strokeStyle=color; ctx.lineWidth=width; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(x,y); ctx.quadraticCurveTo(cx,cy,ex,ey); ctx.stroke();
   }
-  const oval=(c,p,s,parent)=>add(new THREE.SphereGeometry(1,48,32),c,p,s,parent);
-  function profile(c, points, p=[0,0,0], scale=[1,1,1]) {
-    return add(new THREE.LatheGeometry(points.map(v=>new THREE.Vector2(...v)),64),c,p,scale);
+  function glow(x,y,w,h,color) {
+    ctx.save(); ctx.translate(x,y); ctx.scale(w,h);
+    const fade=ctx.createRadialGradient(0,0,.2,0,0,1);
+    fade.addColorStop(0,color+'dd'); fade.addColorStop(.55,color+'a6'); fade.addColorStop(1,color+'00');
+    ctx.fillStyle=fade; ctx.fillRect(-1,-1,2,2); ctx.restore();
   }
-  function line(c, points, r=0.018) {
-    return add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p))),40,r,8,false),c);
-  }
-  function band(y,r,w=0.018) {
-    const m=add(new THREE.TorusGeometry(r,w,10,64),gold,[0,y,0]);m.rotation.x=Math.PI/2;m.scale.y=0.74;return m;
-  }
-  // Single smooth head. The facial marks follow its surface, so there are no eyeball spheres.
-  oval(skin,[0,1.96,0],[0.53,0.55,0.455]);
-  for(const s of [-1,1]) {
-    oval(skin,[s*0.515,1.91,0],[0.085,0.12,0.07]);
-    if(earrings) oval(gold,[s*0.53,1.75,0.025],[0.032,0.065,0.025]);
-  }
-  const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=1024;
-  const ctx=canvas.getContext('2d');
-  const ellipse=(x,y,rx,ry,c)=>{ctx.fillStyle=c;ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fill();};
-  if(monkey) {
-    ellipse(290,500,175,220,'#ffe8c2');ellipse(734,500,175,220,'#ffe8c2');
-    ellipse(512,752,210,120,'#f6d6aa');
-  }
-  for(const [x,side] of [[290,-1],[734,1]]) {
-    const blush=ctx.createRadialGradient(x+side*28,682,5,x+side*28,682,105);blush.addColorStop(0,'#ec8f7390');blush.addColorStop(1,'#ec8f7300');ellipse(x+side*28,682,105,75,blush);
-    if(calm) {
-      ctx.strokeStyle='#725341';ctx.lineWidth=12;ctx.lineCap='round';
-      ctx.beginPath();ctx.moveTo(x-83,503);ctx.quadraticCurveTo(x,548,x+83,503);ctx.stroke();
-      ctx.strokeStyle='#98735a';ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(x-70,391);ctx.quadraticCurveTo(x,370,x+70,391);ctx.stroke();
-      continue;
+  const ink='#401914';
+  if (monkey) {
+    ctx.beginPath();
+    for(const s of [1,-1]) {
+      ctx.save(); ctx.scale(s,1); ctx.moveTo(0,-20);
+      ctx.bezierCurveTo(58,-119,178,-37,140,64);
+      ctx.quadraticCurveTo(122,151,0,155); ctx.lineTo(0,30); ctx.restore();
     }
-    // Painted enamel eyes: warm whites, deep irises and a soft lower lid.
-    const white=ctx.createLinearGradient(0,360,0,647);white.addColorStop(0,'#d1b69c');white.addColorStop(0.25,'#fff6df');white.addColorStop(1,'#fff9e9');
-    // A relaxed upper lid overlaps the iris; a little less exposed white avoids
-    // the startled expression of a fully open oval eye.
-    ctx.save();ctx.beginPath();ctx.moveTo(x-101,510);
-    ctx.bezierCurveTo(x-99,367,x+92,368,x+101,505);
-    ctx.bezierCurveTo(x+108,668,x-103,669,x-101,510);ctx.closePath();
-    ctx.fillStyle=white;ctx.fill();ctx.clip();
-    const iris=ctx.createLinearGradient(0,385,0,632);iris.addColorStop(0,'#142e43');iris.addColorStop(0.45,irisColor);iris.addColorStop(1,'#6c9da5');
-    ellipse(x-side*5,508,80,123,iris);
-    for(let i=0;i<28;i++){const a=i/28*Math.PI*2;ctx.strokeStyle=i%2?'#a0c4bf30':'#172e4c38';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x-side*9+Math.cos(a)*37,506+Math.sin(a)*66);ctx.lineTo(x-side*9+Math.cos(a)*62,506+Math.sin(a)*105);ctx.stroke();}
-    ellipse(x-side*5,503,32,63,'#263b46');
-    ellipse(x-25,460,12,17,'#fffaf0');ellipse(x+22,552,5,8,'#b6dbdb');
+    ctx.fillStyle='#faac80'; ctx.fill();
+    glow(0,57,142,112,'#ffc49a');
+  }
+  if (calm) {
+    for(const y of [-91,-69]) {
+      arc(-91,y+7,-65,y-6,-10,y,'#a0472977',3);
+      arc(-10,y,38,y+6,86,y-7,'#a0472977',3);
+    }
+  }
+  const x=Math.asin(spacing/(.56*section(eyeY)))*512/Math.PI;
+  const y=-Math.asin(eyeY/radius)*512/Math.PI;
+  for (const side of [-1,1]) {
+    ctx.save(); ctx.scale(side,1);
+    glow(monkey?99:109,calm?57:65,calm?54:44,calm?39:36,ogre&&!lashes?'#e52240':ogre?'#f66667':'#fa5d62');
+    if (!monkey) {
+      // Taper both ends of the embroidered arches. Ramasura's slope is
+      // reversed, and Suthon's brows are shorter and heavier than Arjuna's.
+      ctx.save(); ctx.translate(x,y-(calm?58:53));
+      ctx.rotate(calm?.21:ogre&&!lashes?-.24:brow>1?-.12:.07);
+      ctx.scale(calm||brow>1.5?1.22:1,brow);
+      ctx.beginPath(); ctx.moveTo(-25,3);
+      ctx.bezierCurveTo(-18,-14,10,-17,25,5);
+      ctx.quadraticCurveTo(28,10,22,7);
+      ctx.quadraticCurveTo(1,-6,-20,7);
+      ctx.quadraticCurveTo(-27,10,-25,3);
+      ctx.fillStyle=calm?'#f9e8dd':ogre?'#341f25':'#4d251e';
+      ctx.shadowColor='#64250e77'; ctx.shadowBlur=3; ctx.shadowOffsetY=2;ctx.fill();
+      ctx.restore();
+    }
+    if (calm) {
+      arc(33,23,65,-9,106,23,'#3a1710',7);
+      arc(38,20,67,-5,97,19,'#391612',6);
+      arc(44,32,75,41,104,28,'#a352326b',3);
+      arc(109,21,117,21,125,16,'#a3523299',3);
+      arc(42,40,56,53,59,84,'#a3523266',3);
+    } else {
+      ctx.globalAlpha=.48;
+      glow(x,y-7,42,45,ogre?'#823c34':'#b05a36');
+    }
     ctx.restore();
-    ctx.strokeStyle='#655044';ctx.lineWidth=11;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(x-101,510);ctx.bezierCurveTo(x-99,367,x+92,368,x+101,505);ctx.stroke();
-    // A lifted outer eyelash, continuous with the lid.
-    if(lashes){ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(x+side*88,450);ctx.quadraticCurveTo(x+side*111,452,x+side*122,437);ctx.stroke();}
-    ctx.strokeStyle='#86654e';ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(x-65,332);ctx.quadraticCurveTo(x,315,x+58,331);ctx.stroke();
   }
-  // Clear U-shaped smile, with dimples and a warm lower-lip glaze.
-  ctx.strokeStyle='#cf8a6a88';ctx.lineWidth=15;ctx.beginPath();ctx.moveTo(446,771);ctx.quadraticCurveTo(512,816,578,771);ctx.stroke();
-  ctx.strokeStyle='#654232';ctx.lineWidth=15;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(408,712);ctx.bezierCurveTo(443,818,535,844,614,715);ctx.stroke();
-  ellipse(408,712,10,8,'#925c43');ellipse(614,715,10,8,'#925c43');
-  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=8;
-  const geom=new THREE.PlaneGeometry(0.94,0.88,64,64), pos=geom.attributes.position;
+  const lip=calm?44:monkey?40:43;
+  arc(-smile,lip+2,0,lip+29,smile,lip+2,'#9d391563',8);
+  arc(-smile,lip,0,lip+(ogre&&!lashes?20:28),smile,lip,ink,5.4);
+  return texture(canvas);
+}
+
+// A shallow convex inset with a dark limbal rim, translucent-looking amber
+// lower iris and a single softbox reflection. Keep the reflection on the
+// same side of both eyes, independent of the direction of the eyelashes.
+function eyeMap(color, lashes, side, lid) {
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=256;
+  const ctx=canvas.getContext('2d');
+  ctx.translate(128,128);
+  function oval(x,y,w,h,fill) {
+    ctx.fillStyle=fill; ctx.beginPath(); ctx.ellipse(x,y,w,h,0,0,2*Math.PI); ctx.fill();
+  }
+  const ink='#2e1412';
+  if (lid) {
+    ctx.save(); ctx.scale(side,1);
+    ctx.beginPath(); ctx.moveTo(-77,-10);
+    ctx.bezierCurveTo(-64,-99,39,-112,73,-37);
+    if (lashes) {
+      ctx.quadraticCurveTo(94,-30,108,-61);
+      ctx.quadraticCurveTo(108,-41,92,-28);
+      ctx.quadraticCurveTo(109,-28,121,-43);
+      ctx.quadraticCurveTo(111,-13,71,-11);
+    } else ctx.lineTo(77,-6);
+    ctx.bezierCurveTo(32,-76,-40,-81,-77,-10);
+    ctx.fillStyle=ink; ctx.fill();ctx.restore();
+  }
+  oval(0,0,72,72,'#260f0e');
+  const iris=ctx.createRadialGradient(0,-30,18,0,-24,95);
+  iris.addColorStop(0,'#241214'); iris.addColorStop(.48,'#381914');
+  iris.addColorStop(.88,color); iris.addColorStop(1,'#492015');
+  oval(0,0,65,67,iris);
+  oval(0,-6,49,54,'#200d0bc9');
+  const gleam=ctx.createLinearGradient(0,-68,0,4);
+  gleam.addColorStop(0,'#ffede851'); gleam.addColorStop(1,'#ffeded00');
+  oval(-3,-30,55,36,gleam);
+  oval(-19,-32,21,19,'#fffafa35'); oval(-19,-32,17,14.5,'#fffafa');
+  return texture(canvas);
+}
+
+function insetEye(material,rx,ry,surface) {
+  const geo=new THREE.PlaneGeometry(1,1,32,24);
+  const open=geo.attributes.position,closed=open.clone();
+  for(let i=0;i<open.count;i++) {
+    const u=open.getX(i)*256/72, v=open.getY(i)*256/72;
+    const x=u*rx,y=v*ry;
+    const dome=Math.max(0,1-u*u-v*v);
+    open.setXYZ(i,x,y,surface(x,y)+.005+rx*.39*dome);
+    const shut=ry*(.12*v+.22*u*u-.14);
+    closed.setXYZ(i,x,shut,surface(x,shut)+.006);
+  }
+  geo.morphAttributes.position=[closed];
+  return new THREE.Mesh(geo,material);
+}
+
+function eyeMaterial(color,lashes,side,lid) {
+  return new THREE.MeshBasicMaterial({
+    map:eyeMap(color,lashes,side,lid),toneMapped:false, transparent:true,
+    alphaTest:.035,depthWrite:false
+  });
+}
+
+export function poseHead(head,height,tilt=0) {
+  head.rotation.set(-.18,0,tilt);
+  head.position.set(0,-centre*head.scale.y,0).applyQuaternion(head.quaternion);
+  head.position.y+=height;
+}
+
+export function createVillageHead({
+  skin=0xe8ad83, hairColor=0x38242b, hairStyle='bob', long=false,
+  bald=false, calm=false, monkey=false, lashes=true, earrings=true,
+  irisColor='#914622', ogre=false, brow=calm?1.85:lashes?.78:1.04,
+  spacing=monkey?.245:.232, eyeY=monkey?-.069:-.079,
+  width=monkey?.082:.078, height=monkey?.103:.096, smile=23,
+}={}) {
+  const root=new THREE.Group();
+  const gold=0xedaf46;
+  const materials=new Map();
+  function add(geometry,color,p=[0,0,0],scale=[1,1,1]) {
+    if(!materials.has(color)) materials.set(color,new THREE.MeshStandardMaterial({color,roughness:.88}));
+    const m=new THREE.Mesh(geometry,materials.get(color));
+    m.position.set(...p); m.scale.set(...scale); m.castShadow=true; m.receiveShadow=true;
+    root.add(m); return m;
+  }
+  const oval=(c,p,s,tilt=0)=>{
+    const part=add(new THREE.SphereGeometry(1,24,18),c,p,s);
+    part.rotation.z=tilt;
+    return part;
+  };
+  const geo=new THREE.SphereGeometry(1,80,48,-Math.PI/2);
+  const pos=geo.attributes.position;
   for(let i=0;i<pos.count;i++) {
-    const x=pos.getX(i), y=pos.getY(i);
-    pos.setZ(i,0.455*Math.sqrt(Math.max(0,1-(x/0.53)**2-(y/0.55)**2))+0.002);
+    const cheek=1+.44*Math.min(0,pos.getY(i))**2;
+    pos.setXYZ(i,pos.getX(i)*cheek,pos.getY(i),pos.getZ(i)*cheek);
   }
-  geom.computeVertexNormals();
-  const decal=new THREE.Mesh(geom,new THREE.MeshStandardMaterial({map:texture,transparent:true,depthWrite:false,roughness:0.9,polygonOffset:true,polygonOffsetFactor:-1}));decal.position.y=1.96;root.add(decal);
-  if(!calm) {
-    const closedCanvas=document.createElement('canvas');closedCanvas.width=1024;closedCanvas.height=1024;
-    const closed=closedCanvas.getContext('2d');closed.drawImage(canvas,0,0);
-    for(const x of [290,734]) {
-      closed.clearRect(x-137,361,274,279);
-      if(monkey){closed.fillStyle='#ffe8c2';closed.fillRect(x-137,361,274,279);}
-      closed.strokeStyle='#725341';closed.lineWidth=12;closed.lineCap='round';
-      closed.beginPath();closed.moveTo(x-83,503);closed.quadraticCurveTo(x,548,x+83,503);closed.stroke();
+  geo.computeVertexNormals();
+  const face=add(geo,0xffffff,[0,centre,0],[.56,radius,.49]);
+  if(!ogre) face.material.color.setRGB(1,.86,.82);
+  face.material.map=paintFace({skin,monkey,calm,lashes,ogre,brow,spacing,eyeY,smile});
+  if(calm) oval(skin,[0,1.863,.484],[.055,.045,.041]);
+  const eyes=[];
+  for(const s of [-1,1]) {
+    if(!calm) {
+      const material=eyeMaterial(irisColor,lashes,s,lashes||ogre||brow>1.25);
+      const eye=insetEye(material,width*.94,height*1.072,(x,y)=>depth(x+s*spacing,eyeY+y));
+      eye.position.set(s*spacing,centre+eyeY,0); root.add(eye);eyes.push(eye);
     }
-    const closedTexture=new THREE.CanvasTexture(closedCanvas);closedTexture.colorSpace=THREE.SRGBColorSpace;
-    root.userData.faceMaterial=decal.material;root.userData.openFaceTexture=texture;root.userData.closedFaceTexture=closedTexture;
+    if(ogre) {
+      const tusk=add(new THREE.LatheGeometry([[0,-.055],[.03,-.051],[.044,-.035],[.045,-.014],[.03,.033],[.012,.067],[0,.071]].map(p=>new THREE.Vector2(...p)),20),
+        0xffebc6,[s*.152,1.783,.466]);
+      tusk.rotation.set(.19,0,s*.19);
+    }
+    // Press in the centre of the ear and tint the hollow, avoiding a
+    // separate floating disc where the ear meets the cheek.
+    const ear=oval(monkey?0xfff2df:skin,[s*(monkey?.599:.55),1.827,.103],
+      monkey?[.221,.223,.123]:calm?[.134,.183,.097]:[.115,.137,.089]);
+    ear.rotation.y=s*.32;
+    const earPos=ear.geometry.attributes.position, tint=[];
+    const shadow=monkey?new THREE.Color(0xe58b64):new THREE.Color(.65,.46,.37);
+    for(let i=0;i<earPos.count;i++) {
+      const z=earPos.getZ(i);
+      const hollow=THREE.MathUtils.smoothstep(z,.66,.98);
+      earPos.setZ(i,z-.68*hollow);
+      const color=new THREE.Color(0xffffff).lerp(shadow,hollow);
+      tint.push(color.r,color.g,color.b);
+    }
+    ear.geometry.setAttribute('color',new THREE.Float32BufferAttribute(tint,3));
+    ear.geometry.computeVertexNormals();
+    ear.material=ear.material.clone();
+    ear.material.vertexColors=true;
+    if(earrings) {
+      oval(gold,[s*.563,1.723,.171],[.041,.041,.035]);
+      oval(0xffefc9,[s*.563,1.65,.171],[.045,.055,.044]);
+    }
   }
-  // Soft button nose catches light without the previous sharp cone.
-  oval(new THREE.Color(skin).lerp(new THREE.Color(0xdd9270),0.22).getHex(),[0,1.83,0.454],[0.061,0.035,0.035]);
+  if(eyes.length) root.userData.eyes=eyes;
   if(!bald) {
-  // One continuous bob with a cut fringe; silhouette and highlights are sculpted
-  // into a shell instead of assembled from ellipsoids.
-  const hc=document.createElement('canvas');hc.width=1024;hc.height=1024;
-  const hctx=hc.getContext('2d');hctx.fillStyle='#'+new THREE.Color(hairColor).getHexString();hctx.fillRect(0,0,1024,1024);
-  for(let i=0;i<80;i++) {
-    const x=i/80*1024,w=5+(i%5)*3;
-    const sheen=hctx.createLinearGradient(0,0,0,1024);sheen.addColorStop(0,'#81796f00');sheen.addColorStop(0.32,'#81796f20');sheen.addColorStop(0.53,'#81796f45');sheen.addColorStop(0.75,'#81796f15');sheen.addColorStop(1,'#160f1200');
-    hctx.strokeStyle=sheen;hctx.lineWidth=w;hctx.beginPath();hctx.moveTo(x,0);hctx.bezierCurveTo(x+8,350,x-10,660,x+6,1024);hctx.stroke();
-  }
-  const ht=new THREE.CanvasTexture(hc);ht.colorSpace=THREE.SRGBColorSpace;ht.anisotropy=8;
-  const hp=[],huv=[],hi=[],cols=160,rows=64;
-  for(let j=0;j<=rows;j++) for(let i=0;i<=cols;i++) {
-    const phi=i/cols*Math.PI*2,front=Math.cos(phi),t=j/rows;
-    const a=Math.atan2(Math.sin(phi),Math.cos(phi));
-    const notch=0.11*Math.exp(-(((Math.abs(a)-0.28)/0.035)**2));
-    const fringeCut=1.16+0.025*Math.cos(a*4)-notch;
-    const transition=THREE.MathUtils.smoothstep(front,0.58,0.72);
-    const cut=THREE.MathUtils.lerp((long?2.80:hairStyle==='short'?1.88:2.36)+0.018*Math.cos(phi*9),fringeCut,transition);
-    const theta=t*cut,r=Math.sin(Math.min(theta,Math.PI/2))*(1-0.075*THREE.MathUtils.smoothstep(t,0.82,1));
-    const groove=1+0.004*Math.sin(phi*58)*Math.sin(theta);
-    const flare=1+0.055*t*t;
-    hp.push(0.559*r*Math.sin(phi)*flare*groove,2.00+0.57*Math.cos(theta),-0.025+0.49*r*Math.cos(phi)*flare*groove);
-    huv.push(i/cols,1-t);
-    if(j<rows&&i<cols){const a=j*(cols+1)+i,b=a+cols+1;hi.push(a,b,a+1,a+1,b,b+1);}
-  }
-  const hg=new THREE.BufferGeometry();hg.setAttribute('position',new THREE.Float32BufferAttribute(hp,3));hg.setAttribute('uv',new THREE.Float32BufferAttribute(huv,2));hg.setIndex(hi);hg.computeVertexNormals();
-  const coiffure=new THREE.Mesh(hg,new THREE.MeshPhysicalMaterial({map:ht,roughness:0.65,clearcoat:0.12,clearcoatRoughness:0.65,side:THREE.DoubleSide}));coiffure.castShadow=true;coiffure.receiveShadow=true;root.add(coiffure);
+    // The cap is shorter over the forehead. The locks follow a tapered
+    // swept curve, with a continuous cross section through each bend.
+    const cap = new THREE.SphereGeometry(1,72,26,-Math.PI/2,2*Math.PI,0,Math.PI-.001);
+    const pos=cap.attributes.position;
+    for(let i=0;i<pos.count;i++) {
+      const a=(cap.attributes.uv.getX(i)-.5)*Math.PI*2;
+      const t=1-cap.attributes.uv.getY(i);
+      const front=THREE.MathUtils.smoothstep(Math.cos(a),.08,.72);
+      const hairline=monkey?.88:1.012+.067*Math.cos(6*a);
+      const cut=THREE.MathUtils.lerp(long?2.61:hairStyle==='bob'?2.38:1.90,hairline,front);
+      const theta=t*cut, r=Math.sin(Math.min(theta,1.57))*(1-.105*t**10);
+      const wave=1+.016*Math.cos(12*a+theta*2)*r;
+      pos.setXYZ(i,.609*r*Math.sin(a)*wave,1.988+.582*Math.cos(theta),.538*r*Math.cos(a)*wave-.017);
+    }
+    cap.computeVertexNormals();
+    add(cap,hairColor).material.side=THREE.DoubleSide;
+    function lock(points,width,round=false) {
+      const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
+      const geo=new THREE.TubeGeometry(curve,24,1,12,false), p=geo.attributes.position;
+      for(let i=0;i<p.count;i++) {
+        const t=Math.floor(i/13)/24, center=curve.getPointAt(t);
+        const r=width*Math.sin(Math.PI*t)**(round?.27:.59)*(1.25-.6*t);
+        p.setXYZ(i,center.x+(p.getX(i)-center.x)*r,center.y+(p.getY(i)-center.y)*r,center.z+(p.getZ(i)-center.z)*r);
+      }
+      geo.computeVertexNormals(); add(geo,hairColor);
+    }
+    if(monkey) {
+      for(const s of [-1,0,1]) {
+        lock([[s*.235,2.22,.325],[s*.175,2.46,.295],[s*.115+.06,2.599,.145],[-.104,2.79-Math.abs(s)*.132,.09]],.126);
+      }
+      lock([[-.09,2.38,.35],[.031,2.56,.302],[.058,2.676,.2],[-.103,2.79,.09]],.092);
+    } else if(hairStyle==='bob' && !long) {
+      // A blunt fringe, with two waves framing the temples and ears.
+      for(let i=0;i<4;i++) {
+        const x=i*.068-.032;
+        lock([[.01,2.555,.058],[x,2.476,.328],[x+.022,2.29,.47],[x+.04,2.183,.467]],.076,true);
+      }
+      for(const s of [-1,1]) {
+        oval(hairColor,[s*.48,1.867,-.165],[.21,.351,.367],s*.11);
+        lock([[-.033,2.523,.195],[s*.282,2.39,.368],[s*.468,2.074,.31],[s*.636,1.953,.106]],.134);
+        lock([[s*.29,2.399,.228],[s*.518,2.278,.19],[s*.617,2.001,.038],[s*.6,1.748,-.129]],.121);
+        lock([[s*.445,2.3,.22],[s*.536,1.982,.17],[s*.557,1.735,.051],[s*.424,1.623,.007]],.103);
+      }
+    } else if (hairStyle==='curl') {
+      for(let i=-3;i<=3;i++) {
+        const h=2.316-i*i*.018+.036*Math.abs(Math.sin(i*1.7));
+        oval(hairColor,[i*.167,h,.359-i*i*.025],[.155,.148,.145]);
+        const curl=[];
+        for(let n=0;n<=12;n++) {
+          const a=n*.54, r=.14-.009*n;
+          curl.push([i*.167+r*Math.cos(a),h+r*Math.sin(a),.473-i*i*.025+n*.004]);
+        }
+        lock(curl,.036,true);
+      }
+      for(const s of [-1,1]) {
+        oval(hairColor,[s*.536,2.083,.019],[.134,.183,.156]);
+        oval(hairColor,[s*.531,1.936,-.155],[.157,.17,.15]);
+      }
+    } else {
+      const part=long?0:.12;
+      for(const s of [-1,1]) {
+        const high=!long&&s===-1?.075:0;
+        const end=long?.604:.649;
+        const fall=long?.101:0;
+        lock([[part,2.254,.396],[part+s*.093,2.35+high,.412],
+          [part+s*.219,2.344+high,.386],[s*.428,2.178,.327],[s*end,2.147-fall,.104]],.121,true);
+        lock([[part,2.334,.302],[part+s*.134,2.461+high,.321],
+          [part+s*.246,2.436+high,.248],[s*.495,2.289,.233],[s*.624,2.301-fall,.024]],.131,true);
+        lock([[part,2.301,.392],[part+s*.09,2.404+high,.479],[part+s*.212,2.392+high,.457],
+          [s*.429,2.215,.414],[s*.554,2.133-fall*.45,.26],[s*end,2.142-fall,.114]],.041);
+        lock([[s*.322,2.344,.282],[s*.484,2.103,.246],[s*.593,2.016,.144],[s*end,2.073-fall,.015]],.107,true);
+        lock([[s*.42,2.22,.184],[s*.497,2.017,.193],[s*.519,1.891,.155],[s*.479,1.811,.157]],.061);
+        if(long) oval(hairColor,[s*.445,1.998,-.119],[.217,.371,.339]);
+      }
+      if(!long) lock([[.23,2.424,.16],[-.08,2.562,.19],[-.4,2.399,.22],[-.626,2.473,.085]],.124);
+    }
   }
   root.userData.villageHead=true;
+  soften(root);
   return root;
 }
 
-// The crocodile's eyelids follow its eye mounds, without protruding eyeballs.
 export function createSoftAnimalEye() {
-  const canvas=document.createElement('canvas');canvas.width=256;canvas.height=320;
-  const c=canvas.getContext('2d');
-  c.beginPath();c.moveTo(20,165);c.bezierCurveTo(20,30,235,30,236,163);c.bezierCurveTo(236,305,20,305,20,165);c.closePath();
-  c.fillStyle='#fff3ce';c.fill();c.save();c.clip();
-  const iris=c.createLinearGradient(0,55,0,275);iris.addColorStop(0,'#4a482d');iris.addColorStop(1,'#bb9d53');
-  c.fillStyle=iris;c.beginPath();c.ellipse(130,172,84,129,0,0,Math.PI*2);c.fill();
-  c.fillStyle='#303a30';c.beginPath();c.ellipse(130,165,31,88,0,0,Math.PI*2);c.fill();
-  c.fillStyle='#fff8df';c.beginPath();c.ellipse(108,115,12,18,0,0,Math.PI*2);c.fill();c.restore();
-  c.strokeStyle='#41674d';c.lineWidth=13;c.lineCap='round';c.beginPath();c.moveTo(20,165);c.bezierCurveTo(20,30,235,30,236,163);c.stroke();
-  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
-  const geo=new THREE.PlaneGeometry(0.34,0.40,16,16),p=geo.attributes.position;
-  for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i);p.setZ(i,0.12*Math.sqrt(Math.max(0,1-(x/0.27)**2-(y/0.26)**2)));}geo.computeVertexNormals();
-  return new THREE.Mesh(geo,new THREE.MeshStandardMaterial({map:texture,transparent:true,depthWrite:false,roughness:0.82}));
+  const eye=insetEye(eyeMaterial('#824227',false,1,false),.137,.163,
+    (x,y)=>.245*Math.sqrt(Math.max(0,1-(x/.249)**2-(y/.249)**2)));
+  return eye;
 }

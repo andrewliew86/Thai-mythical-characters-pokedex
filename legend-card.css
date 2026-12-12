@@ -1,0 +1,66 @@
+.glyph {width:1.2em;height:1.2em;flex:none}
+.legend-dialog {width:min(890px,96%);max-height:92dvh;background:#fffdf6}
+#legend-content {container-type:inline-size}
+.folio {padding:24px;color:#514538;font:700 16px/1.45 Nunito,"Noto Sans Thai","Trebuchet MS",system-ui,sans-serif}
+.profile-grid,.ability-grid {display:grid;grid-template-columns:42% minmax(0,1fr);gap:28px}
+.habitat {margin:0;position:relative;isolation:isolate;overflow:hidden;border-radius:22px;min-height:350px;background:#c6e8d9 center/cover;box-shadow:inset 0 0 0 1px #7c601425}
+.habitat::before {content:"";position:absolute;inset:0;background:#fff5d522;backdrop-filter:blur(1.1px)}
+.habitat::after {content:"";position:absolute;bottom:15%;left:16%;width:68%;height:9%;background:radial-gradient(ellipse,#4e361dab,transparent 68%);filter:blur(4px)}
+.hero-doll {position:absolute;z-index:1;bottom:17%;left:9%;width:82%;height:71%;object-fit:contain;object-position:50% 100%;filter:drop-shadow(0 5px 3px #5c381926)}
+@media(prefers-reduced-motion:no-preference){
+  .hero-doll {animation:arrive .32s ease-out}
+  @keyframes arrive {from {opacity:.2;transform:translateY(8px) scale(.94)}}
+}
+.catalogue,.habitat figcaption,.traits span {font-weight:900;border-radius:24px}
+.catalogue,.habitat figcaption {position:absolute;background:#fffdf1f5;box-shadow:0 2px 4px #55422520}
+.catalogue {left:14px;top:14px;padding:5px 13px;font-size:13px;letter-spacing:1px}
+.habitat figcaption {bottom:14px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:6px;padding:6px 15px;font-size:14px;white-space:nowrap}
+.habitat figcaption .glyph {color:#28856b}
+.bio {align-self:center;padding:4px 0}
+.bio h2,.folio h3,.bio p {margin:0}
+.bio h2 {font-size:clamp(30px,4.9cqw,45px);font-weight:900;line-height:1.06;letter-spacing:-.04em;text-wrap:balance;overflow-wrap:anywhere}
+.myth-card .bio h2 {padding-right:88px}
+.thai {color:#26816e;font-size:20px;margin-top:4px;font-weight:800}
+.traits {display:flex;gap:7px;flex-wrap:wrap;margin:14px 0 17px;border-bottom:2px dashed #ede3c9;padding-bottom:18px}
+.traits span {padding:5px 12px;color:#90531a;background:#ffe7af;font-size:13px}
+.traits span+span {color:#256c78;background:#d9eff3}
+.folio h3,.powers li,.aside-note {display:flex;align-items:center;gap:9px}
+.folio h3 {font-weight:900;font-size:20px;letter-spacing:-.45px}
+.folio h3 .glyph,.greeting,.more-lore summary {color:#25816f}
+.bio p {font-size:15px;line-height:1.6;margin-top:8px;color:#66594b}
+.ability-grid {margin:22px 0;padding:20px 0 0;border-top:2px dashed #ede3c9}
+.powers ul {margin:10px 0 0;padding:0;display:grid;gap:7px}
+.powers li {list-style:none;padding:7px 13px;background:#fff2d4;border-radius:13px;font-size:14px;font-weight:800}
+.powers li .glyph,.powers h3 .glyph {color:#e89b2d}
+.rating {display:grid;grid-template-columns:17px 65px 1fr 25px;gap:8px;align-items:center;margin-top:10px;font-size:14px;font-weight:800;--tone:#ef7e84}
+.rating:nth-of-type(2) {--tone:#aa8ad7}
+.rating:nth-of-type(3) {--tone:#f6b144}
+.rating:nth-of-type(4) {--tone:#54b6a6}
+.rating .glyph {color:var(--tone)}
+.rating span,.rating i {height:12px;background:#efe9d9;border-radius:12px;display:block}
+.rating i {background:var(--tone);box-shadow:inset 0 -2px #5637240e}
+.rating b {text-align:right;font-weight:900}
+.aside-note {background:#e5f2df;color:#3b6856;border-radius:17px;padding:12px 16px;font-size:15px;font-weight:800}
+.more-lore summary {width:fit-content;cursor:pointer;margin:16px auto 0;font-weight:900}
+.more-lore dl {display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:0;font-size:14px}
+.more-lore dt {font-weight:900;color:#946638}
+.more-lore dd {margin:3px 0}
+@container (max-width:770px) {
+  .myth-card .bio h2 {padding:0}
+  .folio {padding:18px}
+  .profile-grid,.ability-grid {gap:18px}
+  .bio p {font-size:14px}
+  .hero-doll {bottom:21%;height:60%;object-position:center}
+  .catalogue {top:12px;left:10px}
+}
+@container (max-width:640px) {
+  .folio {padding:13px}
+  .profile-grid,.ability-grid,.more-lore dl {grid-template-columns:minmax(0,1fr);gap:14px}
+  .habitat {min-height:0;height:clamp(268px,78cqw,375px);background-position:center 60%}
+  .hero-doll {height:68%;bottom:17%;object-position:center bottom}
+  .habitat figcaption {bottom:9px;font-size:12px}
+  .bio,.ability-grid,.more-lore {padding-inline:6px}
+  .traits {margin:9px 0 12px;padding-bottom:12px}
+  .ability-grid {margin:16px 0;padding-top:16px}
+  .folio h3 {font-size:18px}
+}
