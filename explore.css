@@ -789,3 +789,22 @@ button:focus-visible,a:focus-visible { outline:3px solid #bf8b51;outline-offset:
   .island-tools .soft-button { padding-inline:7px;font-size:.625rem; }
   #zoom-button { width:32px; }
 }
+
+.title-toggle {
+  position:fixed; z-index:9; top:91px; left:22px; width:40px; height:40px;
+  display:grid; place-items:center; padding:0; color:#304d43; background:#fff9ebe6;
+  border:1px solid #fff9eb; border-radius:50%; cursor:pointer;
+}
+.island-title { left:70px; }
+.title-toggle[aria-expanded="false"] svg { transform:rotate(180deg); }
+.cast-preview .title-toggle, .island-title[hidden], .region-banner[hidden] { display:none; }
+.touch-controls button { display:grid; place-items:center; padding:0; }
+.touch-controls svg { pointer-events:none; }
+[data-move="left"] svg { transform:rotate(-90deg); }
+[data-move="right"] svg { transform:rotate(90deg); }
+[data-move="down"] svg { transform:rotate(180deg); }
+@media(max-width:760px) {
+  .title-toggle { top:77px; left:12px; }
+  .island-title { left:60px; }
+  .title-toggle[aria-expanded="false"] ~ .island-tools { top:123px; }
+}

@@ -90,13 +90,13 @@ const state = {
   characterStyle: savedCharacterStyle(),
 };
 
-const soundtrack = {
-  context: null,
-  master: null,
-  timer: null,
-  nextTime: 0,
-  step: 0,
-};
+const soundtrack = new Audio();
+soundtrack.preload = "none";
+soundtrack.loop = true;
+soundtrack.volume = 0.48;
+soundtrack.src = "./assets/lanterns.mp3";
+soundtrack.addEventListener("playing", () => setMusicButton(true));
+soundtrack.addEventListener("pause", () => setMusicButton(false));
 
 let scene;
 let camera;
@@ -1170,102 +1170,6 @@ function resetPlayer() {
   state.touch.clear();
 }
 
-function midiToFrequency(note) {
-  return 440 * (2 ** ((note - 69) / 12));
-}
-
-function schedulePluck(frequency, when, duration = 0.24, volume = 0.08) {
-  const oscillator = soundtrack.context.createOscillator();
-  const filter = soundtrack.context.createBiquadFilter();
-  const gain = soundtrack.context.createGain();
-
-  oscillator.type = "square";
-  oscillator.frequency.setValueAtTime(frequency * 1.018, when);
-  oscillator.frequency.exponentialRampToValueAtTime(frequency, when + 0.035);
-  filter.type = "lowpass";
-  filter.frequency.setValueAtTime(2200, when);
-  filter.frequency.exponentialRampToValueAtTime(780, when + duration);
-  gain.gain.setValueAtTime(0.0001, when);
-  gain.gain.exponentialRampToValueAtTime(volume, when + 0.012);
-  gain.gain.exponentialRampToValueAtTime(0.0001, when + duration);
-
-  oscillator.connect(filter);
-  filter.connect(gain);
-  gain.connect(soundtrack.master);
-  oscillator.start(when);
-  oscillator.stop(when + duration + 0.03);
-}
-
-function scheduleBass(frequency, when, duration = 0.45) {
-  const oscillator = soundtrack.context.createOscillator();
-  const gain = soundtrack.context.createGain();
-  oscillator.type = "triangle";
-  oscillator.frequency.setValueAtTime(frequency, when);
-  gain.gain.setValueAtTime(0.0001, when);
-  gain.gain.exponentialRampToValueAtTime(0.055, when + 0.025);
-  gain.gain.exponentialRampToValueAtTime(0.0001, when + duration);
-  oscillator.connect(gain);
-  gain.connect(soundtrack.master);
-  oscillator.start(when);
-  oscillator.stop(when + duration + 0.03);
-}
-
-function scheduleGong(when) {
-  const oscillator = soundtrack.context.createOscillator();
-  const overtone = soundtrack.context.createOscillator();
-  const gain = soundtrack.context.createGain();
-  oscillator.type = "sine";
-  overtone.type = "triangle";
-  oscillator.frequency.setValueAtTime(196, when);
-  oscillator.frequency.exponentialRampToValueAtTime(174, when + 0.8);
-  overtone.frequency.setValueAtTime(392, when);
-  gain.gain.setValueAtTime(0.0001, when);
-  gain.gain.exponentialRampToValueAtTime(0.07, when + 0.02);
-  gain.gain.exponentialRampToValueAtTime(0.0001, when + 0.9);
-  oscillator.connect(gain);
-  overtone.connect(gain);
-  gain.connect(soundtrack.master);
-  oscillator.start(when);
-  overtone.start(when);
-  oscillator.stop(when + 0.95);
-  overtone.stop(when + 0.7);
-}
-
-function scheduleSoundtrack() {
-  if (!soundtrack.context || soundtrack.context.state === "closed") return;
-  const stepDuration = 60 / 112 / 2;
-  const melodies = [
-    [0, 2, 4, 7, 9, 7, 4, 2, 4, 7, 9, 12, 9, 7, 4, null],
-    [7, 9, 12, 14, 12, 9, 7, 4, 2, 4, 7, 9, 7, 4, 2, null],
-  ];
-  const bassNotes = [48, 48, 43, 43, 45, 45, 40, 43];
-
-  while (soundtrack.nextTime < soundtrack.context.currentTime + 0.22) {
-    const pattern = melodies[Math.floor(soundtrack.step / 16) % melodies.length];
-    const patternStep = soundtrack.step % 16;
-    const offset = pattern[patternStep];
-
-    if (offset !== null) {
-      if ([4, 10].includes(patternStep)) {
-        schedulePluck(midiToFrequency(72 + offset - 2), soundtrack.nextTime, 0.08, 0.035);
-        schedulePluck(midiToFrequency(72 + offset), soundtrack.nextTime + 0.055, 0.2, 0.07);
-      } else {
-        schedulePluck(midiToFrequency(72 + offset), soundtrack.nextTime, 0.22, 0.068);
-      }
-    }
-
-    if (patternStep % 2 === 0) {
-      scheduleBass(midiToFrequency(bassNotes[(soundtrack.step / 2) % bassNotes.length]), soundtrack.nextTime);
-    }
-    if (patternStep === 0 || patternStep === 8) {
-      scheduleGong(soundtrack.nextTime);
-    }
-
-    soundtrack.step += 1;
-    soundtrack.nextTime += stepDuration;
-  }
-}
-
 function setMusicButton(isPlaying) {
   ui.music.classList.toggle("active", isPlaying);
   ui.music.setAttribute("aria-pressed", String(isPlaying));
@@ -1273,41 +1177,18 @@ function setMusicButton(isPlaying) {
   ui.music.title = isPlaying ? "Turn music off" : "Turn music on";
 }
 
-async function startMusic() {
-  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-  if (!AudioContextClass) return;
-  soundtrack.context = new AudioContextClass();
-  soundtrack.master = soundtrack.context.createGain();
-  soundtrack.master.gain.value = 0.58;
-  soundtrack.master.connect(soundtrack.context.destination);
-  soundtrack.nextTime = soundtrack.context.currentTime + 0.08;
-  soundtrack.step = 0;
-  await soundtrack.context.resume();
-  scheduleSoundtrack();
-  soundtrack.timer = window.setInterval(scheduleSoundtrack, 90);
-  setMusicButton(true);
-}
-
 function stopMusic() {
-  if (soundtrack.timer) window.clearInterval(soundtrack.timer);
-  soundtrack.timer = null;
-  if (soundtrack.context && soundtrack.context.state !== "closed") {
-    const contextToClose = soundtrack.context;
-    soundtrack.master.gain.cancelScheduledValues(contextToClose.currentTime);
-    soundtrack.master.gain.setValueAtTime(Math.max(soundtrack.master.gain.value, 0.0001), contextToClose.currentTime);
-    soundtrack.master.gain.exponentialRampToValueAtTime(0.0001, contextToClose.currentTime + 0.12);
-    window.setTimeout(() => contextToClose.close(), 160);
-  }
-  soundtrack.context = null;
-  soundtrack.master = null;
-  setMusicButton(false);
+  soundtrack.pause();
 }
 
 async function toggleMusic() {
-  if (soundtrack.context) {
-    stopMusic();
-  } else {
-    await startMusic();
+  if (!soundtrack.paused) return stopMusic();
+  try {
+    await soundtrack.play();
+  } catch (error) {
+    if (error.name === "AbortError") return;
+    setMusicButton(false);
+    console.warn("Could not play island music", error);
   }
 }
 
@@ -1329,6 +1210,23 @@ function bindControls() {
   document.addEventListener('visibilitychange',()=>{state.keys.clear();state.touch.clear();});
   window.addEventListener("resize", setCameraSize);
 
+  const labels = document.querySelector(".title-toggle");
+  function showLabels(visible) {
+    labels.setAttribute("aria-expanded", String(visible));
+    labels.title = visible ? "Hide island labels" : "Show island labels";
+    labels.setAttribute("aria-label", labels.title);
+    document.querySelector("#island-heading").hidden = !visible;
+    document.querySelector("#island-region").hidden = !visible;
+  }
+  try { showLabels(localStorage.getItem("mythidex.hideLabels") !== "true"); }
+  catch { showLabels(true); }
+  labels.addEventListener("click", () => {
+    const hide = labels.getAttribute("aria-expanded") === "true";
+    showLabels(!hide);
+    try { localStorage.setItem("mythidex.hideLabels", String(hide)); }
+    catch { /* The toggle still works when storage is unavailable. */ }
+  });
+
   document.querySelectorAll("[data-move]").forEach((button) => {
     const direction = button.dataset.move;
     const start = (event) => {
@@ -1340,6 +1238,8 @@ function bindControls() {
       event.preventDefault();
       state.touch.delete(direction);
     };
+    // Prevent Safari's native long-press gesture only on the directional pad.
+    button.addEventListener("touchstart", (event) => event.preventDefault(), { passive: false });
     button.addEventListener("pointerdown", start);
     button.addEventListener("pointerup", stop);
     button.addEventListener("pointercancel", stop);
